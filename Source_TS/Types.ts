@@ -202,11 +202,10 @@ export interface playerType {
             input: [number, number]
         }
     }
+    /** Mostly only for visuals */
     progress: {
         main: number
-        /** Highest reached Element for visuals [true, false] Vacuum */
-        element: [number, number]
-        /** Highest reached Void rewards */
+        element: number
         void: number[]
         quantum?: number
     }
@@ -311,6 +310,7 @@ export interface globalType {
         buttonBorder: string[]
         imageBorderColor: string[]
         costName: string[]
+        /** Reference never changes */
         activeAll: number[]
     }
     dischargeInfo: {
@@ -321,6 +321,8 @@ export interface globalType {
         next: number
         total: number
         base: number
+        /** Alternative names are S1Upgrade8 and S1Build6 */
+        tritium: number
     }
     vaporizationInfo: {
         S2Research0: number
@@ -344,7 +346,8 @@ export interface globalType {
         maxRank: number
         effective: number
         disableAuto: boolean
-        dustSoft: number
+        /** Cosmic dust softcap exponent */
+        softcap: number
     }
     collapseInfo: {
         /** Solar mass required to unlock Star */
@@ -355,6 +358,7 @@ export interface globalType {
         unlockR: number[]
         newMass: number
         starCheck: [number, number, number]
+        starEffect: [number, number, number]
         trueStars: number
         pointsLoop: number
         solarCap: number
@@ -369,6 +373,8 @@ export interface globalType {
         S5Extra2: number
         checkReward: [number, number, number, number]
         galaxies: number
+        /** Boost per Galaxy */
+        base: number
         score: number
     }
     inflationInfo: {
@@ -378,6 +384,7 @@ export interface globalType {
         /** In the current Universe */
         totalSuper: number
         newFluid: number
+        fluidEffect: number
     }
     intervalsId: {
         main: number | undefined
@@ -481,6 +488,7 @@ export interface globalType {
         maxActive: number
     }>
     challengesInfo: [challengeBase & {
+        /** Visual only */
         needText: Array<Array<() => string | null>>
         /** [Void, Supervoid] */
         rewardText: string[][][]
@@ -616,7 +624,7 @@ export interface globalSaveType {
     resourcesXY: [string, string]
     /** Hotkeys type[0], Elements as tab[1], Allow text selection[2], Footer on top[3], Hide global stats[4],
      * Hide main scrollbar[5], Milestone notifications[6], Autosave on blur[7], Swap alert buttons[8],
-     * Auto accept Offline[9], Alternative global stats[10] */
+     * Auto accept Offline[9], Alternative global stats[10], Combined Numpad and Numbers[11] */
     toggles: boolean[]
     /** Point[0], Separator[1] */
     format: [string, string]
@@ -732,11 +740,14 @@ export interface calculateEffectsType {
     S5Research2_3: (level: number) => number
     /** Level is global.mergeInfo.S5Extra2 if used for production and player.researchesExtra[5][2] if for Stage reset */
     S5Extra2: (level: number, groups?: number) => number
+    /** True will give max level, false will give max safe Merge resets */
+    S5Extra3Max: (unsafe?: boolean) => number
     S5Extra5: (level?: number) => number
     element6: () => number
     element24_power: () => number
     element24: () => Overlimit
     element26: () => number
+    element36: (unsafe?: boolean) => number
     darkSoftcap: (delayOnly?: boolean) => number
     effectiveDarkEnergy: (fluid?: number) => number
     darkFluid: (post?: boolean) => number

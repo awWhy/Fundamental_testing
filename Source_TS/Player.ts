@@ -1,12 +1,12 @@
 import Overlimit from './Limit';
 import { assignInnerHTML, cloneArray, deepClone, getId, getQuery, playerStart, toggleConfirm, toggleSwap } from './Main';
 import { globalSave, specialHTML } from './Special';
-import { assignMaxLevel, assignMilestoneInformation, calculateEffects, assignBuildingsProduction, assignResetInformation, assignChallengeInformation, logAny, assignUpgradeCost, calculateTreeCost, randomValue } from './Stage';
+import { assignMaxLevel, assignMilestoneInformation, calculateEffects, assignBuildingsProduction, assignResetInformation, assignChallengeInformation, logAny, assignUpgradeCost, randomValue } from './Stage';
 import type { globalType, playerType, vacuumStartType } from './Types';
 import { format, switchTab, updateCollapsePoints, visualProgressUnlocks } from './Update';
 
 export const player: playerType = {
-    version: 'v0.3.0',
+    version: 'v0.3.1_will_be_deleted',
     fileName: 'Fundamental, [dateD.M.Y] [timeH-M-S], [stage]',
     stage: {
         current: 1,
@@ -147,7 +147,7 @@ export const player: playerType = {
     },
     progress: {
         main: 0,
-        element: [0, 0],
+        element: 0,
         void: [0, 0, 0, 0, 0, 0]
     },
     clone: {}
@@ -245,7 +245,8 @@ export const global: globalType = {
         scaling: 10,
         next: 1,
         total: 0,
-        base: 1
+        base: 1,
+        tritium: 0
     },
     vaporizationInfo: {
         S2Research0: 0,
@@ -265,7 +266,7 @@ export const global: globalType = {
         maxRank: 4,
         effective: 1,
         disableAuto: false,
-        dustSoft: 1
+        softcap: 1
     },
     collapseInfo: {
         unlockB: [0, 0.01235, 0.23, 10, 40, 1000],
@@ -273,24 +274,27 @@ export const global: globalType = {
         unlockR: [0.18, 0.3, 0.8, 1.3, 40, 1000],
         newMass: 0,
         starCheck: [0, 0, 0],
+        starEffect: [1, 1, 1],
         trueStars: 0,
         pointsLoop: 0, //Micro optimization
         solarCap: 0.01235
     },
     mergeInfo: {
-        unlockU: [0, 0, 0, 0, 1, 1, 4],
+        unlockU: [0, 0, 0, 0, 1, 1, 4, 7],
         unlockR: [0, 0, 3, 3, 9],
         unlockE: [0, 2, 4, 4, 6, 8],
         S5Extra2: 0,
         checkReward: [0, 0, 0, 0],
         galaxies: 0,
+        base: 1,
         score: 0
     },
     inflationInfo: {
         name: ['Inflatons', 'Cosmons', 'Tachyons'],
         globalSpeed: 1,
         totalSuper: 0,
-        newFluid: 0
+        newFluid: 0,
+        fluidEffect: 1
     },
     intervalsId: {
         main: undefined,
@@ -385,7 +389,7 @@ export const global: globalType = {
                 () => `Ability to regain spent Energy and if had enough Energy, it will also boost production of ${player.inflation.vacuum ? 'Microworld' : 'all'} Structures by ${format(global.dischargeInfo.base, { padding: true })}.${player.inflation.vacuum ? `\n(In true Vacuum it will also reset resources and all non-self-made Structures from all Stages${player.progress.main >= 18 ? ' before Abyss' : ''}, and enough self-made Structures to fully regain spent Energy)` : ''}`,
                 () => `Decrease Structures cost scaling by -${format(calculateEffects.S1Upgrade6())}.`,
                 () => `Make self-made Structures boost themselves by ${format(calculateEffects.S1Upgrade7())}.${player.inflation.vacuum ? `\n(Self-made Preons boost themselves by ${format(calculateEffects.S1Upgrade7(true), { padding: player.buildings[1][1].true < 1001 })} instead, softcaps instantly and gets completely disabled after ${format(1001)} Preons)` : ''}`,
-                () => `Molecules will produce Molecules, at a reduced rate.\n(${format(new Overlimit(effectsCache.tritium).multiply(global.inflationInfo.globalSpeed), { padding: true })} Molecules per second)`,
+                () => `Molecules will produce Molecules, at a reduced rate.\n(${format(new Overlimit(global.dischargeInfo.tritium).multiply(global.inflationInfo.globalSpeed), { padding: true })} Molecules per second)`,
                 () => `Unspent Energy ${player.upgrades[1][10] === 1 ? '' : `^${format(0.5)}`} will boost 'Tritium' production of Molecules.\n(Boost: ${format(calculateEffects.S1Upgrade9(), { padding: true })})`,
                 () => "Unlock the full strength of 'Nuclear fusion' and increase effective Energy by 2."
             ],
@@ -497,7 +501,8 @@ export const global: globalType = {
                 'Galactic Merger',
                 'Starburst region',
                 'Globular cluster',
-                'Starburst Galaxy'
+                'Starburst Galaxy',
+                'Fermi bubbles'
             ],
             effectText: [
                 () => `Nebula that is dense enough to block the light, it will boost Nebulas by ${format(calculateEffects.S5Upgrade0())}.`,
@@ -506,10 +511,11 @@ export const global: globalType = {
                 () => `Unlock a new reset type that will bring Galaxies closer for potential Merging.${player.inflation.vacuum ? ' That reset behaves like a Galaxy reset, while also converting self-made Galaxies into bonus Nebulas, Star clusters and Galaxies. Can only be done a limited amount of times per Stage reset.' : ''}`,
                 () => `Region of space that is undergoing a larger amount of Star formations, it will boost Nebulas by ${format(1000 * 10 ** player.researches[5][4])}.`,
                 () => `A spheroidal conglomeration of Stars that is even more dense than Super Star cluster, it will boost Star clusters by ${format(1000 * 10 ** player.researches[5][4])}.`,
-                () => `An entire Galaxy that is undergoing higher rate of Star formations, it will boost Galaxies by ${format(100 * 10 ** player.researches[5][4])}.`
+                () => `An entire Galaxy that is undergoing higher rate of Star formations, it will boost Galaxies by ${format(100 * 10 ** player.researches[5][4])}.`,
+                () => `This will most likely further increase boost per Galaxy by ${format(1.1)}.`
             ],
             cost: [], //False Vacuum uses separate Array
-            firstCost: [1e56, 1e60, 1e120, 1e160, 1e200, 1e210, '1e360'] as unknown as Overlimit[],
+            firstCost: [1e56, 1e60, 1e120, 1e160, 1e200, 1e210, '1e360', '1e880'] as unknown as Overlimit[],
             maxActive: 7
         }, { //Stage 6
             name: [
@@ -521,7 +527,7 @@ export const global: globalType = {
                     const Dark = global.april.dark;
                     return `Unlock a new ${Dark} reset, it will start the formation of the new ${Dark} resources by modifing existing physics.\n(Formula for ${Dark} fluid gain is (log2(${Dark} matter / ${format(1e8)}) + ${Dark} energy) ^${format(calculateEffects.S6Upgrade0())}, gain is reduced with more ${Dark} fluid. ${Dark} fluid boost ${Dark} matter production and effective ${Dark} energy. ${Dark} energy is gained by creating ${Dark} Structures)`;
                 },
-                () => `Make Galaxies ${format(global.mergeInfo.score / 1e4 + 1, { padding: true })} times cheaper, based on current Merge score / ${format(1e4)} + 1.`
+                () => `Make Galaxies ${format(global.mergeInfo.score / 2e4 + 1, { padding: true })} times cheaper, based on current Merge score / ${format(2e4)} + 1.`
             ],
             cost: [],
             firstCost: [8e12, 2e22] as unknown as Overlimit[],
@@ -825,7 +831,10 @@ export const global: globalType = {
                     const trueLevel = global.mergeInfo.S5Extra2;
                     return `An even bigger Galaxy to improve Stage reset reward and Galaxy groups effect with every Galaxy group.\nEffective level is ${format(trueLevel, { padding: trueLevel !== maxLevel })}, will be ${trueLevel !== maxLevel ? "restored with more Stardust, this doesn't" : "set to 0 after any reset, this won't"} affect Stage reset reward.\n(Total boost: ${format(calculateEffects.S5Extra2(trueLevel), { padding: true })} ⟶ ${format(calculateEffects.S5Extra2(maxLevel + (maxLevel === trueLevel ? 1 : 0)), { padding: true })})`;
                 },
-                () => 'Increase max allowed Merge resets by +1 per level.',
+                () => { //[3]
+                    const maxSafe = calculateEffects.S5Extra3Max();
+                    return `Increase max allowed Merge resets by +1 per level.${maxSafe !== global.researchesExtraInfo[5].max[3] ? `\n(Levels above ${format(maxSafe)} will award unsafe Merge resets instead)` : ''}`;
+                },
                 () => `Unlock the second Merge result${global.researchesExtraInfo[5].max[4] > 1 ? ' and make it able to use excess Galaxies at level 2' : ''}.`,
                 () => `Decrease amount of Galaxies required for the creation of a Galaxy Group.\n(Effect: ${calculateEffects.S5Extra5()} ⟶ ${calculateEffects.S5Extra5(player.researchesExtra[5][5] + 1)})`
             ],
@@ -1013,7 +1022,7 @@ export const global: globalType = {
             () => `Base for organics, it will increase the boost from Red giants by ^${format(calculateEffects.element6())}.`,
             () => "The most abundant Element in the atmosphere of some Planets, it allows for 2 more levels of 'Star system'.",
             () => `An oxidizing agent that will make Interstellar Stars cost scale even slower. (-${format(0.05)} less)`,
-            () => "Highly toxic and reactive, +12 to max level of 'Planetary system'.",
+            () => "Highly toxic and reactive, +12 to the max level of 'Planetary system'.",
             () => `A noble 2x boost to the Solar mass gain${player.inflation.vacuum ? ' and delay to the Preons hardcap' : ''}.`,
             () => "Through leaching will increase max level of 'Protoplanetary disk' by +1.",
             () => 'Stars are inside you, as well Neutron stars will improve themselves by log4 of their own amount.',
@@ -1034,13 +1043,13 @@ export const global: globalType = {
             () => `Combined and ready to make Red giants effect improve Brown dwarfs.\nAlso improves '[24] Chromium' Element by +^${format(0.01)}.`,
             () => `Slow to react, but it will increase effective amount of Red giants ${format(1.5)}.\nOh, and it also will increase max level of 'Star system' by +1.`,
             () => `Does not need to be prepared to increase Stage reset reward base with arithmetic progression of '[26] Iron' effect and a Step of ${format(0.01)}.`,
-            () => `First of new Elements to come, increases max allowed Merge resets by +1 for every new Element past '[29] Copper'.\n(Currently highest created Element in the current Stage reset is '${global.elementsInfo.name[player.collapse.highest]}', equals to +${Math.max(player.collapse.highest - 29, 0)} allowed Merges)`,
+            () => `First of new Elements to come, increases max allowed ${player.challenges.active === 0 ? 'unsafe ' : ''}Merge resets by +1 for every new Element past '[29] Copper'.\n(Currently highest created Element in the current Stage reset is '${global.elementsInfo.name[player.collapse.highest]}', equals to +${Math.max(player.collapse.highest - 29, 0)} allowed ${player.challenges.active === 0 ? 'unsafe ' : ''}Merges)`,
             () => "Will melt in the palm of your hand to increase max level of 'Star system' by +1.",
             () => `Too late to appear, but it will make Galaxies scale in cost slower by ${format(-0.01)} anyway.`,
             () => 'Toxic enough to make Red giants effect improve Red supergiants.',
             () => "Capable of sensing an +1 increase to the max level of 'Star system'.",
             () => "The only liquid nonmetal to increase the max level of 'Inner Black hole' by +1.",
-            () => `Nothing special, just +${format(player.verses[0].true[1])} to max level of 'More Merges' equal to false Universes.`,
+            () => `Nothing special, just +${format(calculateEffects.element36(true))} to the max level of 'More Merges', but only first ${format(calculateEffects.element36())} of extra levels will allow safe resets.\n(Extra levels are equal to ${player.challenges.active === 0 ? 'Void' : 'false'} Universes and safe levels are equal to ${player.challenges.active === 0 ? 'Supervoid Universes (WIP)' : 'min(true Universes - 6, false Universes)'})`,
             () => "Produce even more Stardust with +1 extra max level of 'Star system'."
         ],
         cost: [],
@@ -1219,7 +1228,7 @@ export const global: globalType = {
                 () => `With higher density, first two Intergalactic Upgrades will be even stronger. Effects will be increased by ${format(player.inflation.vacuum ? 1.6 : 1.8)}.`,
                 () => `Gain ${format(1.4)} times more Strange quarks from any Stage reset.`,
                 () => player.inflation.vacuum ? 'Unlock Intergalactic Stage and increase Strange quarks from Stage resets by +1.' : `Make Intergalactic Stage immune to Collapse reset${player.verses[0].current < 3 ? " and allow 'Upgrade automatization' to work within the Intergalactic Stage" : ''}.`,
-                () => 'Automatically Collapse if able to afford a new Galaxy and auto Galaxy is enabled.\n(Also unlocks permanent auto Galaxies and removes Solar mass limit for auto Collapse points)',
+                () => `Automatically Collapse if able to afford a new Galaxy and auto Galaxy is enabled.\n(Also unlocks permanent auto Galaxies and removes Solar mass limit for auto Collapse points)${global.strangenessInfo[5].max[4] > 1 ? '\nSecond level will make Galaxies only reset Solar mass, and with level 3 auto Collapse it will also unlock multi creation of Galaxies.' : ''}`,
                 () => `Make auto for ${player.strangeness[5][4] >= 1 ? 'all' : 'the first two'} Intergalactic Structures permanent${player.strangeness[5][4] < 1 ? ' and prevent higher levels from resetting' : ''}.`,
                 () => `Automatically trigger Stage reset${player.inflation.vacuum ? ' and automatically exit Challenges if out of time' : ", doesn't work for the Interstellar Stage until second level"}. (Needs to be enabled in Settings)`,
                 () => `${player.verses[0].current >= 13 ? 'Total' : 'Unspent'} Strange quarks will boost Intergalactic by increasing Solar mass gain${global.strangenessInfo[5].max[7] > 1 ? ' at level 1 and by improving first two Structures at level 2' : ''}.\n(Formula: Strange quarks ^${format(0.06)} | Effect: ${format(global.strangeInfo.stageBoost[5], { padding: true })})${player.strangeness[5][7] < 2 && global.strangenessInfo[5].max[7] > 1 ? '\n(Level 2 of this Strangeness will increase cost scaling for every other Strange boost)' : ''}`,
@@ -1249,7 +1258,7 @@ export const global: globalType = {
             ],
             cost: [],
             firstCost: [24, 36, 4, 24, 15600, 24, 480, 120, 6000, 6e6, 2e7],
-            scaling: [2, 2, 4, 1, 1e308, 1, 1, 5e12, 1e308, 1e12, 3],
+            scaling: [2, 2, 4, 1, 1e17, 1, 1, 5e12, 1e308, 1e12, 3],
             scalingType: [false, false, true, false, false, false, true, false, false, false],
             max: [8, 8, 2, 1, 1, 1, 1, 1, 1, 1, 3],
             maxActive: 8
@@ -1301,12 +1310,12 @@ export const global: globalType = {
                 return `Unlock 1 minute Warps for the price of ${Math.min(7 - level, 6)}${level > 0 && level < 4 ? ` ⟶ ${6 - level}` : ''} minutes of stored Offline time.\nIncrease Export storage by +${(2 + 2 * level) * level}%${level < 4 ? ` ⟶ ${(4 + 2 * level) * (level + 1)}%` : ''} of the Stage reset value after any Stage reset.\nIf inside any Challenge, then it will boost global speed by ${format(5 / (5 - level))}${level < 4 ? ` ⟶ ${format(5 / (4 - level))}` : ''}, but decrease time limit by ${format(6 / (6 - level))}${level < 4 ? ` ⟶ ${format(6 / (5 - level))}` : ''}.\n(Warps can be found next to Offline auto rejection setting, Offline time is stored by being rejected, up to 12 hours)`;
             },
             () => `Gain ${format(calculateEffects.T0Inflation2())} ⟶ ${format(calculateEffects.T0Inflation2(player.tree[0][6] + 1))} times more Strangelets from Stage resets per level.\nAlso increase 'Strange gain' main effect base by +${format(0.1)} per level and secondary by +${format(0.025)} per level.`,
-            () => `More rewards from pre-Stage resets:\n+3 free Goals, 10 times (8 times in false Vacuum) cheaper Clouds, +2 effective Ranks, ${format(1.1)}x to the Solar mass gain, +1 unsafe Merge reset and 2 times cheaper ${global.april.dark} fluid.`
+            () => `More rewards from pre-Stage resets:\n+3 free Goals, 8 times cheaper Clouds, +2 effective Ranks, ${format(1.08)}x to the Solar mass gain, +1 unsafe Merge reset and 2 times cheaper ${global.april.dark} fluid.`
         ],
         cost: [],
         firstCost: [0, 1, 1, 2, 4, 1, 10, 9],
-        scaling: [2, 0.75, 0.5, 2, 0, 1, 1, 1.5],
-        max: [2, 6, 8, 4, 1, 4, 6, 0]
+        scaling: [2, 0.75, 0.5, 2, 0, 1, 2.5, 3],
+        max: [2, 6, 8, 4, 1, 4, 6, 1]
     }, { //Cosmon
         name: [
             'More global speed',
@@ -1323,11 +1332,11 @@ export const global: globalType = {
         effectText: [
             () => `Boost global speed again by ${format(1.4)}.`,
             () => `Boost Strange quarks gain from the Stage resets again by ${format(1.2)}.`,
-            () => `Boost Strangelets gain from the Stage resets by ${format(1.6)}.`,
+            () => `Boost Strangelets gain from the Stage resets by ${format(1.4)}.`,
             () => `Gain ${format(1.4)} times more Cosmons from Universes on End resets.\n(Doesn't include true Vacuum Cosmon, max level will be increased after spending ${format((4 ** (global.treeInfo[1].max[3] + 2) - 4) / 1.5 - player.cosmon[1].total + player.cosmon[1].current, { padding: true })} more Cosmons)`,
             () => `True Vacuum only, gain +1 free Goal, improve Discharge base by +${format(0.1)} (immune to the softcap) and decrease requirement scaling by -${format(0.5)} with every level.`,
             () => "True Vacuum only, make 'Ocean world' Strangeness old effect always active and add new effect to improve related formula.\nSecond level will make 'Natural Vaporization' Cloud Research old effect always active and add new effect to unlock 1% > 10% passive Clouds gain over 5 levels, 10 times stronger with 'Automatic Vaporization' level 2, this level will also slightly improve Submersion formula.\nThird level will slightly improve strength of the following Strangeness: 'Better improvement', 'More Moles', 'Bigger Puddles', 'Improved flow', will also make Void increase max level for the first two and finally add new Upgrade for 'Galactic tide' level 2.\nFinal level will make most of Submerged (not Moles) immune to pre-Stage resets, Vaporization will only reset Microworld and Submerged Stages.",
-            () => `True Vacuum only, make effective Rank boost even more: (all effects are per Rank)\n+${format(0.5)} Discharge goals at level 1, +1 to max level of 'Planetary system' Interstellar Research at level 2, ${format(1.01)}x to the Solar mass gain at level 3 and finally ${format(1.02)}x to Stage reset reward at level 4.`,
+            () => `True Vacuum only, make effective Rank boost even more: (all effects are per Rank)\n+${format(0.5)} Discharge goals at level 1, +1 to the max level of 'Planetary system' Interstellar Research at level 2, ${format(1.01)}x to the Solar mass gain at level 3 and finally ${format(1.02)}x to Stage reset reward at level 4.`,
             () => "True Vacuum only, reclaim up to 25% of Remnants once (doesn't affect Milestones).\nSecond level will increase max level of 'Galactic tide' Strangeness, but only provides passive effect until level 3.\nThird level also increases max level of 'Main giants' by +2, improves effect and makes it affect Neutron stars.\nFinal level will increase max level of 'Automatic Collapse' Strangeness.",
             () => { //[8]
                 let unlocks = 'none';
@@ -1341,9 +1350,9 @@ export const global: globalType = {
             () => "Stabilize false Vacuum, which in turn will unlock new Strangeness and add new effect into 'Void Milestones' Inflation:\nMerging without changing Vacuum state, creation of false Universes and more.\nFor true Vacuum this will allow creation of Quasi-stars inside Void, they will not produce anything and will scale in cost 10 times faster."
         ],
         cost: [],
-        firstCost: [1, 1, 16, 4, 1.2, 24, 1, 36, 6, 16],
-        scaling: [0.5, 0.5, 0.5, 4, 0.8, 12, 2.8, 24, 2, 0],
-        max: [8, 8, 4, 1, 4, 4, 4, 2, 4, 1]
+        firstCost: [1, 1, 12, 4, 1.2, 24, 1, 36, 6, 16],
+        scaling: [0.5, 0.5, 0.5, 4, 0.8, 36, 2.8, 60, 2, 0],
+        max: [9, 9, 5, 1, 4, 4, 4, 2, 4, 1]
     }, { //Tachyon
         name: [
             'More resources',
@@ -1353,15 +1362,15 @@ export const global: globalType = {
             'Conversion'
         ],
         effectText: [
-            () => `Increase basic resources gain by ${format(1.4)}, Tachyons gain by ${format(1.2)}.\n(Basic resources includes Molecules, Drops, Mass, Stardust and ${global.buildingsInfo.name[6][0]})`,
-            () => `Increase max level for 'More global speed', 'More Strange quarks' and 'More Strangelets' by +4.\nCosmon costs for new levels are ${format(calculateTreeCost(0, 1, 8 + player.tree[2][1] * 4))}, ${format(calculateTreeCost(1, 1, 8 + player.tree[2][1] * 4))} and ${format(calculateTreeCost(2, 1, 4 + player.tree[2][1] * 4))}.`,
-            () => "Increase max level for 'Overboost', 'Strange gain' and 'Better rewards' by +1'.",
-            () => 'Gain extra 1 + Multiverses extra Inflatons per level.',
+            () => `Increase basic resources gain by ${format(1.4)} and Tachyons gain by ${format(1.2)}.\n(Basic resources includes Molecules, Drops, Mass, Stardust and ${global.buildingsInfo.name[6][0]})`,
+            () => "Increase max level for 'More global speed', 'More Strange quarks' and 'More Strangelets' by +4.",
+            () => "Increase max level for 'Overboost', 'Strange gain' and 'Better rewards' by +1.",
+            () => `Gain extra ${format(2 + player.tree[2][3])} extra Inflatons per level.\n(Total Inflatons gained: ${format((3 + player.tree[2][3]) * player.tree[2][3] / 2)} ⟶ ${format((4 + player.tree[2][3]) * (player.tree[2][3] + 1) / 2)})`,
             () => 'Convert 1 unsafe Merge reset into safe.\nIf there is no unsafe resets to convert, before this Inflation, then adds one.'
         ],
         cost: [],
-        firstCost: [1, 1e6, 2e6, Infinity, Infinity], //4e6
-        scaling: [8, 20, 200, 4, 1e6],
+        firstCost: [1, 1e6, 1e7, 1e8, Infinity],
+        scaling: [10, 30, 200, 8, 1e6],
         max: [1e6, 1e6, 1e6, 1e6, 1e6]
     }],
     milestonesInfo: [
@@ -1551,33 +1560,33 @@ export const global: globalType = {
                 () => 'Perform the Discharge',
                 () => 'Unlock Accretion Stage',
                 () => 'Unlock Submerged Stage',
-                () => player.progress.main >= 25 ? "Create the 'Nuclear fission'" : null
+                () => player.progress.main >= 25 ? "Create the 'Nuclear fission' (WIP)" : null
             ], [
                 () => 'Vaporize the Drops',
                 () => `Have more than ${format(1e4)} Clouds`,
-                () => player.progress.main >= 20 ? (player.challenges.supervoid[3] >= 2 && player.strangeness[3][4] >= 2 ? `Have more than ${format(1e12)} Clouds` : `Reach ${format(1e12)} Clouds with starting Rank`) : null,
-                () => player.progress.main >= 25 ? `Reach ${format(1e40)} Clouds with starting Solar mass` : null
-                //() => player.progress.main >= X ? `Reach ${format(1e100)} Clouds with no Galaxies` : null
+                () => player.progress.main >= 20 ? (player.challenges.supervoid[3] >= 2 && player.strangeness[3][4] >= 2 ? `Have more than ${format(1e12)} Clouds` : `Reach ${format(1e12)} Clouds with starting Rank${global.sessionToggles[0] ? ' (WIP)' : ''}`) : null,
+                () => player.progress.main >= 25 ? `Reach ${format(1e40)} Clouds with starting Solar mass (WIP)` : null
+                //() => player.progress.main >= X ? `Reach ${format(1e100)} Clouds with no Galaxies (WIP)` : null
             ], [
                 () => "Reach 'Meteoroid' Rank",
                 () => "Reach 'Asteroid' Rank",
                 () => "Reach 'Planet' Rank",
                 () => "Reach 'Jovian planet' Rank",
                 () => "Reach 'Protostar' Rank",
-                () => player.progress.main >= 18 ? "Reach 'Protogalaxy' Rank" : null,
-                () => player.progress.main >= 25 ? "Reach 'Protogalaxy +10' Rank" : null
+                () => player.progress.main >= 18 ? `Reach 'Protogalaxy' Rank${global.sessionToggles[0] ? ' (WIP)' : ''}` : null,
+                () => player.progress.main >= 25 ? "Reach 'Protogalaxy +10' Rank (WIP)" : null
             ], [
                 () => 'Cause the Collapse',
                 () => 'Get the first Red giant',
                 () => 'Get the first Neutron star',
-                () => 'Get the first Black hole',
-                () => 'Unlock Intergalactic Stage'
+                () => `Get the first Black hole${global.sessionToggles[0] ? ' (WIP)' : ''}`,
+                () => `Unlock Intergalactic Stage${global.sessionToggles[0] ? ' (WIP)' : ''}`
             ], [
-                () => 'Create a Galaxy',
-                () => player.progress.main >= 20 ? 'Force the Galactic Merge' : null,
-                () => player.progress.main >= 25 ? 'Create a Galaxy group' : null,
-                () => player.progress.main >= 25 ? 'Create a Galaxy cluster' : null
-                //() => player.progress.main >= X ? 'Create a Galaxy supercluster' : null
+                () => `Create a Galaxy${global.sessionToggles[0] ? ' (WIP)' : ''}`,
+                () => player.progress.main >= 20 ? `Force the Galactic Merge${global.sessionToggles[0] ? ' (WIP)' : ''}` : null,
+                () => player.progress.main >= 25 ? `Create a Galaxy group${global.sessionToggles[0] ? ' (WIP)' : ''}` : null,
+                () => player.progress.main >= 25 ? 'Create a Galaxy cluster (WIP)' : null
+                //() => player.progress.main >= X ? 'Create a Galaxy supercluster (WIP)' : null
             ]
         ],
         rewardText: [[
@@ -1586,7 +1595,7 @@ export const global: globalType = {
             ["'Mechanical spread' (Submerged)", "'Ocean world' (Submerged)", "'Galactic tide' (Intergalactic)", "'More Milestones' (Abyss, WIP)"],
             ['Multiple max level increases', 'Multiple max level increases', 'Multiple max level increases', 'Multiple max level increases', "'Strange growth' (Intergalactic)", "'Automatic Merge' (Intergalactic)", "'Cheaper Ranks' (Accretion, WIP)"],
             ['Max level increased for auto resets', "'Conservation of Energy' (Microworld)", "'Neutronium' (Interstellar)", "'Mass delay' (Accretion)", "'Newer Upgrade' (Interstellar)"],
-            ["'Rank raise' (Accretion)", 'New Abyss themed Strangeness', "Max level increased for 'Automatic Merge'", "Max level increased for 'Automatic Galaxy' (WIP)"]
+            ["'Rank raise' (Accretion)", 'New Abyss themed Strangeness', 'Max level increased for auto resets', 'Work in progress']
         ], [
             [],
             ["'Discharge improvement' (Cosmon)", "'Indestructible matter' (Milestone)", "'Conservation of resources' (Cosmon)", 'Work in progress'],
@@ -1688,7 +1697,7 @@ export const vacuumStart: vacuumStartType = {
         buildS1Cost: [0, 3, 24, 3],
         upgradesS1: [0, 0, 12, 36, 120, 240, 480, 1600, 3200, 20800],
         upgradesS4: [new Overlimit(1e52), new Overlimit(1e200)],
-        upgradesS5: [new Overlimit(1e150), new Overlimit('1e240'), new Overlimit('1e260'), new Overlimit('1e9000')],
+        upgradesS5: [new Overlimit(1e150), new Overlimit('1e230'), new Overlimit('1e250'), new Overlimit('1e9000'), new Overlimit('1e9000')],
         researchesS1Cost: [600, 2000, 4000, 4000, 6000, 6000],
         researchesS1Scale: [200, 400, 2000, 12000, 4000, 6000],
         researchesS5: [new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000')],
@@ -1696,7 +1705,7 @@ export const vacuumStart: vacuumStartType = {
         ASRS1: [2000, 8000, 16000],
         elements: [
             new Overlimit(1e52), new Overlimit(1e54), new Overlimit(1e200),
-            new Overlimit('1e260'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000')
+            new Overlimit('1e270'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000')
         ],
         strangenessS1Cost: [1.25, 1, 1.5, 2, 4, 2, 24],
         strangenessS1Scale: [0.75, 0.5, 0.5, 2, 0, 0, 0],
@@ -1719,19 +1728,14 @@ export const effectsCache = { //Cannot be in Stage.ts due to esbuild file orderi
     microworld: 0,
     S1Upgrade6: 0,
     S1Upgrade7: 0,
-    /** Alternative names are S1Upgrade8 and S1Build6 */
-    tritium: 0,
     S2Upgrade3: 0,
     S2Upgrade4: 0,
     interstellar: 0,
-    star: [0, 0, 0],
-    galaxyBase: 0,
     haveClusters: false,
     strangeMiltipliers: 0,
     element26: 0,
     S1SolarDelay: 0,
     S3SolarDelay: 0,
-    fluid: 0,
     S3Strange1: 0,
     S3Strange3: 0,
     /** Total effect */
@@ -1964,7 +1968,6 @@ export const updatePlayer = (load: playerType, decode = true): string => {
             load.buildings = deepClone(playerStart.buildings);
             load.ASR = cloneArray(playerStart.ASR);
             load.researchesAuto = cloneArray(playerStart.researchesAuto);
-            load.time = deepClone(playerStart.time);
             fillMissingValues(load.strange, playerStart.strange);
             delete load.accretion['input' as keyof unknown];
         }
@@ -1974,9 +1977,6 @@ export const updatePlayer = (load: playerType, decode = true): string => {
         }
         if (load.version === 'v0.2.7') {
             load.version = 'v0.2.8';
-            const trueVerses = typeof load.verses?.[0].true === 'number' ? load.verses[0].true as number : 0;
-            const highestUniverse = Math.max(load.inflation.ends?.[2] ?? 0, trueVerses) + (load.inflation['voidVerses' as keyof unknown] as number ?? 0);
-            load.verses = deepClone(playerStart.verses);
             load.discharge = deepClone(playerStart.discharge);
             load.vaporization = deepClone(playerStart.vaporization);
             load.collapse = deepClone(playerStart.collapse);
@@ -1986,36 +1986,22 @@ export const updatePlayer = (load: playerType, decode = true): string => {
             load.strangeness[6] = cloneArray(playerStart.strangeness[6]);
             load.stage = deepClone(playerStart.stage);
             load.darkness = deepClone(playerStart.darkness);
-            load.challenges = deepClone(playerStart.challenges);
             load.history = deepClone(playerStart.history);
             const state = load.inflation.vacuum;
             load.inflation = deepClone(playerStart.inflation);
             load.inflation.vacuum = state;
             load.toggles = deepClone(playerStart.toggles);
-
-            /* Can be shortened */
-            load.time.export[3] = 0;
-            load.verses[0].true[0] = Math.min(trueVerses, 2);
-            load.verses[0].current = Math.min(highestUniverse, 2);
-            load.verses[0].total = load.verses[0].current;
+            load.time = deepClone(playerStart.time);
         }
         if (load.version === 'v0.2.8') {
             load.version = 'v0.2.9';
-
-            /* Can be shortened */
-            load.toggles.normal[5] = false;
-            delete load.challenges['voidCheck' as keyof unknown];
+            load.challenges = deepClone(playerStart.challenges);
         }
         if (load.version === 'v0.2.9') {
             load.version = 'v0.3.0';
-            const oldUniverse = load.verses[0].true;
-            load.verses[0].true = cloneArray(playerStart.verses[0].true);
-            load.verses[0].true[0] = Array.isArray(oldUniverse) ? oldUniverse[0] : typeof oldUniverse === 'number' ? oldUniverse : 0;
-            load.tree = deepClone(playerStart.tree);
-            const oldCosmon = load.cosmon?.[1]?.total ?? 0;
-            load.cosmon = deepClone(playerStart.cosmon);
-            load.cosmon[1].current = oldCosmon;
-            load.cosmon[1].total = oldCosmon;
+            const oldUniverse = load.verses?.[0]?.true ?? 0;
+            load.verses = deepClone(playerStart.verses);
+            load.verses[0].true[0] = Array.isArray(oldUniverse) ? oldUniverse[0] : oldUniverse;
             load.progress = deepClone(playerStart.progress);
             for (const key in load) {
                 if (playerStart[key as keyof unknown] === undefined) { delete load[key as keyof unknown]; }
@@ -2024,7 +2010,6 @@ export const updatePlayer = (load: playerType, decode = true): string => {
             /* Can be shortened */
             load.stage.peak[2] = 0;
             if (load.accretion.rank === 0) { load.buildings[3][0].current = '1e-19' as unknown as Overlimit; }
-            if (load.verses[0].highest > 9) { load.verses[0].highest = 9; }
             for (let l = 0; l < load.inflation.loadouts.length; l++) {
                 const loadout = load.inflation.loadouts[l][1];
                 for (let i = 0; i < loadout.length; i++) {
@@ -2034,25 +2019,41 @@ export const updatePlayer = (load: playerType, decode = true): string => {
                     } else if (loadout[i] > 5) { loadout[i]--; }
                 }
             }
-            if (load.clone.milestones !== undefined) { load.clone.milestones = deepClone(playerStart.milestones); }
+            if (load.clone?.milestones !== undefined) { load.clone.milestones = deepClone(playerStart.milestones); }
             for (let s = 1; s < 6; s++) { load.milestones[s][2] = 0; }
             load.milestones[6] = [0];
             load.inflation.default = [];
-            load.time.online = Math.floor(load.time.online);
-            const supervoid = load.challenges.supervoid;
-            if (supervoid[2] > 2) { supervoid[2] = 2; }
-            if (supervoid[4] > 3) { supervoid[4] = 3; }
-            load.challenges.supervoidMax[2] = supervoid[2];
-            load.challenges.supervoidMax[4] = supervoid[4];
-            load.challenges.supervoidMax[5] = 0;
-            supervoid[5] = 0;
-            load.inflation.falseDone = load.clone.inflation?.vacuum as boolean ?? load.inflation.vacuum;
-            load.cosmon[0].total = (2 + (load.verses[0].true[0] - 1) / 2) * load.verses[0].true[0] + supervoid[1] + supervoid[2] + supervoid[3] + supervoid[4] + supervoid[5] + load.challenges.stability;
-            if (load.inflation.ends[0] < 1 && (load.verses[0].true[0] > 0 || load.inflation.falseDone)) { load.cosmon[0].total--; }
-            if (load.inflation.falseDone) { load.cosmon[0].total++; }
-            load.cosmon[0].current = load.cosmon[0].total;
+            load.inflation.falseDone = load.clone?.inflation?.vacuum as boolean ?? load.inflation.vacuum;
             delete load.darkness['active' as keyof unknown];
             delete load.verses[0]['other' as keyof unknown];
+        }
+        if (load.version === 'v0.3.0') {
+            load.version = 'v0.3.1_will_be_deleted';
+            const oldCosmon = load.cosmon?.[1]?.total ?? 0;
+            load.cosmon = deepClone(playerStart.cosmon);
+            load.cosmon[1].current = oldCosmon;
+            load.cosmon[1].total = oldCosmon;
+            load.tree = deepClone(playerStart.tree);
+
+            /* Can be shortened */
+            const trueUniverses = load.verses[0].true;
+            if (load.verses[0].highest > 13) { load.verses[0].highest = 13; }
+            load.progress.element = 0;
+            if (trueUniverses[1] > 2) { trueUniverses[1] = 2; }
+            if (trueUniverses[2] > 1) { trueUniverses[2] = 1; }
+            const supervoid = load.challenges.supervoid;
+            if (supervoid[2] > 2) { supervoid[2] = 2; }
+            if (supervoid[4] > 4) { supervoid[4] = 4; }
+            supervoid[5] = 0;
+            if (load.challenges.supervoidMax[2] > supervoid[2]) { load.challenges.supervoidMax[2] = supervoid[2]; }
+            if (load.challenges.supervoidMax[2] > supervoid[2]) { load.challenges.supervoidMax[2] = supervoid[2]; }
+            load.challenges.supervoidMax[5] = 0;
+            if (load.challenges.stability > 4) { load.challenges.stability = 4; }
+            load.cosmon[0].total = trueUniverses[0] + supervoid[1] + supervoid[2] + supervoid[3] + supervoid[4] + supervoid[5] + load.challenges.stability;
+            for (let i = 0; i <= 2; i++) { load.cosmon[0].total += (1 + trueUniverses[i]) * trueUniverses[i] / 2; }
+            if (load.inflation.ends[0] < 1 && (trueUniverses[0] >= 1 || load.inflation.falseDone)) { load.cosmon[0].total--; }
+            if (load.inflation.falseDone) { load.cosmon[0].total++; }
+            load.cosmon[0].current = load.cosmon[0].total;
         }
 
         if (load.version !== playerStart.version) {
@@ -2082,9 +2083,13 @@ export const updatePlayer = (load: playerType, decode = true): string => {
     fillMissingValues(load.toggles.max, playerStart.toggles.max);
     fillMissingValues(load.toggles.auto, playerStart.toggles.auto);
 
-    if (load.time.export[0] < -43200_000) { load.time.export[0] = -43200_000; }
-    if (load.time.offline < -43200_000) { load.time.offline = -43200_000; }
-    if (load.time.excess < -300_000) { load.time.excess = -300_000; }
+    if (load.time.excess < 0) {
+        load.time.export[0] += load.time.excess;
+        load.time.offline += load.time.excess;
+        load.time.excess = 0;
+    }
+    if (load.time.export[0] < -86400_000) { load.time.export[0] = -86400_000; }
+    if (load.time.offline < -86400_000) { load.time.offline = -86400_000; }
     if (load.inflation.vacuum && load.stage.current < 4) {
         if (load.accretion.rank >= 6) {
             load.stage.current = 4;
@@ -2127,11 +2132,13 @@ export const updatePlayer = (load: playerType, decode = true): string => {
     Object.assign(player, load);
 
     /* Final preparations */
-    global.trueActive = player.stage.active;
     global.debug.historyStage = null;
     global.debug.historyEnd = null;
     global.debug.timeLimit = false;
 
+    assignResetInformation.activeStages();
+    if (!global.stageInfo.activeAll.includes(player.stage.active)) { player.stage.active = global.stageInfo.activeAll[0]; }
+    global.trueActive = player.stage.active;
     const progress = player.challenges.supervoidMax;
     global.inflationInfo.totalSuper = progress[1] + progress[2] + progress[3] + progress[4] + progress[5];
     const stars = player.buildings[4];

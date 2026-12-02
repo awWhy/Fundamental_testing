@@ -243,7 +243,7 @@ export const resetVacuum = (level = 0) => {
             assignMaxLevel(i, 0, 'inflation');
         }
         const supervoid = player.challenges.supervoid;
-        let total = player.challenges.stability + supervoid[1] + supervoid[2] + supervoid[3] + supervoid[4] + supervoid[5] + (1 + player.verses[1].true) * player.tree[2][3];
+        let total = player.challenges.stability + supervoid[1] + supervoid[2] + supervoid[3] + supervoid[4] + supervoid[5] + ((3 + player.tree[2][3]) * player.tree[2][3] / 2);
         if (player.inflation.falseDone) { total++; }
         player.cosmon[0].current = total;
         player.cosmon[0].total = total;

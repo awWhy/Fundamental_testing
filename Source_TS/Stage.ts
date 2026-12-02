@@ -22,7 +22,8 @@ export const timeUpdate = (tick: number, timeWarp: null | number = null) => {
         if (timeWarp < tick) {
             time.excess = timeWarp;
             return;
-        } else { time.excess = 0; } //Must be before potential warp
+        }
+        time.excess = 0; //Must be before potential warp
         if (timeWarp > tick * 600) { return void simulateOffline(timeWarp, globalSave.toggles[9] || (timeWarp < 600_000 && !globalSave.developerMode)); }
         time.online += timeWarp - timeWarp % 20;
         timeWarp -= tick;
@@ -49,14 +50,14 @@ export const timeUpdate = (tick: number, timeWarp: null | number = null) => {
     if (player.toggles.verses[0] && universes.current >= 21) { buyVerse(0, true); }
     endResetCheck(true);
     if (player.inflation.vacuum) {
-        stageResetCheck(5, trueSeconds);
+        stageResetCheck(5, true, trueSeconds);
     } else {
         if (((player.toggles.normal[5] && !player.inflation.falseDone) || player.challenges.active === 1) && auto[9]) { mergeResetCheck(null); }
-        if (player.toggles.normal[6] && universes.lowest[0] <= 1) { stageResetCheck(6, 0); }
-        stageResetCheck(5, trueSeconds);
-        stageResetCheck(3, 0);
-        stageResetCheck(2, 0);
-        stageResetCheck(1, 0);
+        if (player.toggles.normal[6] && universes.lowest[0] <= 1) { stageResetCheck(6, true, 0); }
+        stageResetCheck(5, true, trueSeconds);
+        stageResetCheck(3, true, 0);
+        stageResetCheck(2, true, 0);
+        stageResetCheck(1, true, 0);
         if (player.challenges.active === 1 && time.stage > 600) {
             if (stageResetCheck(player.stage.current)) {
                 stageResetReward(player.stage.current);
@@ -123,7 +124,7 @@ export const timeUpdate = (tick: number, timeWarp: null | number = null) => {
         awardMilestone(1, 4); //Must be before Merge
         if (failed) { mergeResetCheck(true); }
     } else if (vacuum) {
-        effectsCache.star[2] = 1; //Lazy fix
+        global.collapseInfo.starEffect[2] = 1; //Lazy fix
         assignResetInformation.solarHardcap();
     }
     if (activeAll.includes(3)) {
@@ -248,7 +249,7 @@ export const calculateEffects: calculateEffectsType = {
         return (player.challenges.active === 0 && player.toggles.supervoid ? 1.01 : 1.02) ** ((puddles.current.toNumber() - maxTrue) ** 0.7 + maxTrue);
     },
     S2Upgrade2: () => {
-        let effect = 1e10 / ((player.inflation.vacuum ? 2.5 : 2) ** player.strangeness[2][3]) / ((player.inflation.vacuum ? 10 : 8) ** player.tree[0][7]);
+        let effect = 1e10 / ((player.inflation.vacuum ? 2.5 : 2) ** player.strangeness[2][3]) / (8 ** player.tree[0][7]);
         if (player.inflation.vacuum && player.tree[0][4] >= 1) { effect /= global.milestonesInfo[2].reward[1]; }
         if (player.strangeness[2][6] >= 2) { effect /= global.strangeInfo.stageBoost[2]; }
         return effect;
@@ -355,7 +356,7 @@ export const calculateEffects: calculateEffectsType = {
         if (player.inflation.vacuum) {
             massGain = (massGain * (player.challenges.active === 0 ? 48 : 96)) + 1;
         } else {
-            massGain *= effectsCache.star[2] * (1.1 ** player.tree[0][7]);
+            massGain *= global.collapseInfo.starEffect[2] * (1.08 ** player.tree[0][7]);
             if (elements[10] >= 1) { massGain *= 2; }
             if (player.researchesExtra[4][1] >= 1) { massGain *= calculateEffects.S4Extra1(); }
             if (player.strangeness[5][7] >= 1) { massGain *= global.strangeInfo.stageBoost[5]; }
@@ -405,12 +406,15 @@ export const calculateEffects: calculateEffectsType = {
         if (player.challenges.active === 1) { return 22 + player.challenges.stability; }
         return player.inflation.falseDone ? 0 : (22 + global.versesInfo.true);
     },
-    mergeMaxResets: (unsafe = true) => {
-        let max = 2 + player.researchesExtra[5][3];
-        if (player.elements[30] >= 1 && (player.challenges.active !== 0 || unsafe)) { max += player.collapse.highest - 29; }
+    mergeMaxResets: (unsafe = false) => {
+        let max = player.researchesExtra[5][3]; //Requires min() for safe resets
         if (unsafe) {
-            max += player.tree[0][7];
-        } else if (player.challenges.active === 0) { max -= 2; }
+            max += 2 + player.tree[0][7];
+        } else {
+            max = Math.min(max, calculateEffects.S5Extra3Max());
+            if (player.challenges.active !== 0) { max += 2; }
+        }
+        if (player.elements[30] >= 1 && (player.challenges.active !== 0 || unsafe)) { max += player.collapse.highest - 29; }
         return max;
     },
     reward: [
@@ -434,7 +438,7 @@ export const calculateEffects: calculateEffectsType = {
     ],
     groupsCost: () => 50 - calculateEffects.S5Extra5(),
     mergeScore: () => global.mergeInfo.galaxies + (player.merge.rewards[0] * 2) + (player.merge.rewards[1] * 4),
-    mergeScorePost: (maxSafe = calculateEffects.mergeMaxResets(false)) => {
+    mergeScorePost: (maxSafe = calculateEffects.mergeMaxResets()) => {
         const merge = player.merge;
         const mergeInfo = global.mergeInfo;
         const safe = player.upgrades[5][3] === 1 ? maxSafe - merge.resets : 0;
@@ -456,7 +460,12 @@ export const calculateEffects: calculateEffectsType = {
     },
     S5Research2_3: (level) => 1 + (level >= 5 ? (level + 16) / 800 : level / 160),
     S5Extra2: (level, groups = player.merge.rewards[0]) => (8 + level * groups) / 8,
-    S5Extra5: (level = player.researchesExtra[5][5]) => (19 - level) * level / 2, //Starts at 9 and -1 is the step
+    S5Extra3Max: (unsafe = false) => {
+        let base = Math.max(player.verses[0].true[player.inflation.vacuum ? 0 : 1] - 3, 1);
+        if (player.elements[36] >= 1) { base += calculateEffects.element36(unsafe); }
+        return base;
+    },
+    S5Extra5: (level = player.researchesExtra[5][5]) => (19 - level) * level / 2, //Starts at 9 and -1 is the step, caps out at 9 levels
     element6: () => player.researchesExtra[4][2] >= 1 ? 2 : 1.5,
     element24_power: () => player.elements[27] >= 1 ? 0.02 : 0.01,
     element24: () => new Overlimit(player.buildings[4][0].current).max(1).power(calculateEffects.element24_power()),
@@ -465,11 +474,14 @@ export const calculateEffects: calculateEffectsType = {
         if (player.elements[29] >= 1) { effect = (199 + effect) * effect / 200; }
         return Math.max(effect, 0);
     },
+    element36: (unsafe = false) => unsafe ?
+        player.verses[0].true[player.challenges.active === 0 ? 2 : 1] :
+        (player.challenges.active === 0 ? 0 : Math.max(Math.min(player.verses[0].true[0] - 6, player.verses[0].true[1]), 0)),
     darkSoftcap: (delayOnly = false) => {
         const delay = global.buildingsInfo.producing[6][1] * (1 + player.researches[6][1]) * (calculateEffects.effectiveDarkEnergy() ** (player.researchesExtra[6][2] / 5));
         return delayOnly ? delay : delay * 1e6;
     },
-    effectiveDarkEnergy: (fluid = effectsCache.fluid) => player.darkness.energy * fluid + (fluid - 1) * player.researchesExtra[6][4] / 4 + 1,
+    effectiveDarkEnergy: (fluid = global.inflationInfo.fluidEffect) => player.darkness.energy * fluid + (fluid - 1) * player.researchesExtra[6][4] / 4 + 1,
     darkFluid: (post = false) => {
         let effect = player.darkness.fluid + 1;
         if (post) { effect += global.inflationInfo.newFluid; }
@@ -523,7 +535,7 @@ export const calculateEffects: calculateEffectsType = {
             }
         } else {
             if (!vacuum && player.strangeness[6][4] >= 1) { base += player.stage.resets; }
-            base *= (1.4 ** player.strangeness[6][1]) * (calculateEffects.T0Inflation2() ** player.tree[0][6]) * (1.6 ** player.tree[1][2]);
+            base *= (1.4 ** player.strangeness[6][1]) * (calculateEffects.T0Inflation2() ** player.tree[0][6]) * (1.4 ** player.tree[1][2]);
         }
         return base * global.strangeInfo.strangeletsInfo[1] * effectsCache.T0Inflation3;
     },
@@ -627,7 +639,7 @@ export const assignBuildingsProduction = {
         if (player.upgrades[1][9] === 1) { multiplier *= calculateEffects.S1Upgrade9(); }
         if (player.inflation.vacuum) { multiplier *= assignBuildingsProduction.S2Build1(); }
         if (player.strangeness[1][6] >= 2) { multiplier *= global.strangeInfo.stageBoost[1]; }
-        return (effectsCache.tritium = multiplier);
+        return (global.dischargeInfo.tritium = multiplier);
     },
     /** Reset being false will set all levels to 0, true will recalculate them afterwards */
     S2Levels: (reset = null as boolean | null) => {
@@ -728,7 +740,7 @@ export const assignBuildingsProduction = {
             if (player.elements[14] >= 1) { multiplier *= 1.4; }
             if (player.strangeness[5][10] >= 3) { multiplier *= global.mergeInfo.galaxies + 1; }
             if (player.tree[0][4] >= 1) { multiplier *= global.milestonesInfo[3].reward[0]; }
-        } else { multiplier *= 1.4 ** player.tree[2][0]; }
+        }
         if (upgradesS3[0] === 1) { multiplier *= calculateEffects.S3Upgrade0() ** player.buildings[3][1].true; }
         if (upgradesS3[1] === 1) { multiplier *= calculateEffects.S3Upgrade1(); }
         if (upgradesS3[2] === 1) { multiplier *= 2; }
@@ -738,11 +750,11 @@ export const assignBuildingsProduction = {
         if (upgradesS3[10] === 1) { multiplier *= 8 * 2 ** researchesS3[8]; }
         if (player.strangeness[3][3] >= 1) { multiplier *= effectsCache.S3Strange3; }
         if (player.challenges.active === 0) {
-            global.accretionInfo.dustSoft = player.accretion.rank >= 5 ? 0.8 : 0.9;
+            global.accretionInfo.softcap = player.accretion.rank >= 5 ? 0.8 : 0.9;
         } else if (player.accretion.rank >= 5) {
-            global.accretionInfo.dustSoft = vacuum || multiplier > 1 ? 0.9 : 1.1;
-        } else { global.accretionInfo.dustSoft = 1; }
-        const producing = (noHardcap ? new Overlimit(multiplier) : global.buildingsInfo.producing[3][1].setValue(multiplier)).multiply(player.buildings[3][1].current).power(global.accretionInfo.dustSoft);
+            global.accretionInfo.softcap = vacuum || multiplier > 1 ? 0.9 : 1.1;
+        } else { global.accretionInfo.softcap = 1; }
+        const producing = (noHardcap ? new Overlimit(multiplier) : global.buildingsInfo.producing[3][1].setValue(multiplier)).multiply(player.buildings[3][1].current).power(global.accretionInfo.softcap);
         if (vacuum) {
             if (player.researchesExtra[3][5] >= 2) {
                 producing.multiply(calculateEffects.dustDelay());
@@ -750,7 +762,7 @@ export const assignBuildingsProduction = {
                 producing.min(calculateEffects.dustHardcap());
             }
             producing.max(1);
-        }
+        } else { producing.multiply(1.4 ** player.tree[2][0]); }
         return producing;
     },
     /** Planetesimals */
@@ -770,11 +782,12 @@ export const assignBuildingsProduction = {
     },
     /** Have to be after auto Upgrades */
     stage4Cache: () => {
-        effectsCache.star[0] = calculateEffects.star[0]();
-        effectsCache.star[1] = calculateEffects.star[1]();
-        effectsCache.star[2] = calculateEffects.star[2]();
+        const starEffect = global.collapseInfo.starEffect;
+        starEffect[0] = calculateEffects.star[0]();
+        starEffect[1] = calculateEffects.star[1]();
+        starEffect[2] = calculateEffects.star[2]();
 
-        let multiplier = calculateEffects.S4Research0() * calculateEffects.mass() * effectsCache.star[1] * calculateEffects.S4Research4() * (1.6 ** player.strangeness[4][0]) * (1.4 ** player.tree[2][0]);
+        let multiplier = calculateEffects.S4Research0() * calculateEffects.mass() * starEffect[1] * calculateEffects.S4Research4() * (1.6 ** player.strangeness[4][0]) * (1.4 ** player.tree[2][0]);
         if (player.elements[4] >= 1) { multiplier *= 1.4; }
         if (player.elements[14] >= 1) { multiplier *= 1.4; }
         if (player.inflation.vacuum) {
@@ -801,7 +814,7 @@ export const assignBuildingsProduction = {
         const multiplierList = [player.buildings[4][1].current, calculateEffects.S4Shared()];
         let multiplier = 40 * effectsCache.interstellar;
         if (player.elements[1] >= 1) { multiplier *= 2; }
-        if (player.elements[27] >= 1) { multiplier *= effectsCache.star[0]; }
+        if (player.elements[27] >= 1) { multiplier *= global.collapseInfo.starEffect[0]; }
         const level = player.inflation.vacuum ? 4 : 3;
         if (effectsCache.haveClusters && player.researches[5][1] >= level) {
             multiplierList.push(global.buildingsInfo.producing[5][2]);
@@ -812,7 +825,7 @@ export const assignBuildingsProduction = {
     /** Main sequence */
     S4Build2: (): Overlimit => {
         const multiplierList = [player.buildings[4][2].current, calculateEffects.S4Shared()];
-        let multiplier = 1200 * effectsCache.interstellar * effectsCache.star[0] * (2 ** player.researches[4][3]);
+        let multiplier = 1200 * effectsCache.interstellar * global.collapseInfo.starEffect[0] * (2 ** player.researches[4][3]);
         const level = player.inflation.vacuum ? 3 : 2;
         if (effectsCache.haveClusters && player.researches[5][1] >= level) {
             multiplierList.push(global.buildingsInfo.producing[5][2]);
@@ -829,7 +842,7 @@ export const assignBuildingsProduction = {
             multiplierList.push(global.buildingsInfo.producing[5][2]);
             multiplier /= 2 ** level;
         }
-        if (player.elements[33] >= 1) { multiplier *= effectsCache.star[0]; }
+        if (player.elements[33] >= 1) { multiplier *= global.collapseInfo.starEffect[0]; }
         return global.buildingsInfo.producing[4][3].setValue(multiplier).allMultiply(...multiplierList);
     },
     /** Blue hypergiants */
@@ -862,7 +875,8 @@ export const assignBuildingsProduction = {
 
         let base = (vacuum ? 2 : 6) + calculateEffects.S5Upgrade2();
         if (vacuum && player.tree[0][4] >= 1) { base += global.milestonesInfo[5].reward[1]; }
-        effectsCache.galaxyBase = base;
+        if (player.upgrades[5][7] === 1) { base *= 1.1; }
+        global.mergeInfo.base = base;
 
         production.setValue(base).power(player.buildings[5][3].true);
         if (global.mergeInfo.galaxies > 0) {
@@ -897,13 +911,13 @@ export const assignBuildingsProduction = {
         global.buildingsInfo.producing[5][1].setValue(multiplier1).allMultiply(player.buildings[5][1].current, production, calculateEffects.S5Research2_3(player.researches[5][3]) ** player.buildings[5][1].true);
     },
     stage6Cache: () => {
-        effectsCache.fluid = calculateEffects.darkFluid();
+        global.inflationInfo.fluidEffect = calculateEffects.darkFluid();
     },
     S6Build1: (): number => (global.buildingsInfo.producing[6][1] = (1 + player.buildings[6][1].true) * ((1 + player.researches[6][2] / 100) ** player.buildings[6][1].true)),
     verse0: (): number => {
         const first = (player.challenges.active === 0 ? 2 : 6) + player.researchesExtra[6][0];
         let multiplier = global.versesInfo.true <= 0 ? 0 : global.versesInfo.true ** (global.versesInfo.true / 4);
-        multiplier = Math.max(multiplier * (player.verses[0].current + 1) / (global.versesInfo.true + 1), multiplier + (player.verses[0].current - global.versesInfo.true) / 2) * effectsCache.fluid * (3 ** Math.min(player.researches[6][0], first)) * (calculateEffects.darkSoftcap(true) ** (player.researchesExtra[6][3] / 40)) * (1.4 ** player.tree[2][0]);
+        multiplier = Math.max(multiplier * (player.verses[0].current + 1) / (global.versesInfo.true + 1), multiplier + (player.verses[0].current - global.versesInfo.true) / 2) * global.inflationInfo.fluidEffect * (3 ** Math.min(player.researches[6][0], first)) * (calculateEffects.darkSoftcap(true) ** (player.researchesExtra[6][3] / 40)) * (1.4 ** player.tree[2][0]);
         if (player.researches[6][0] > first) { multiplier *= 2 ** (player.researches[6][0] - first); }
         if (player.inflation.vacuum && player.strangeness[6][3] >= 1) { multiplier *= global.mergeInfo.score / 1000 + 1; }
         return multiplier;
@@ -911,7 +925,7 @@ export const assignBuildingsProduction = {
     verse1: (): number => {
         const self = player.verses[1].true;
         if (self < 1 || player.challenges.active !== null) { return 0; }
-        return 9e-6 * (self ** self) * (1.2 ** player.tree[2][0]);
+        return 1e-5 * (self ** self) * (1.2 ** player.tree[2][0]);
     },
     /** Quarks */
     strange0: (iron = player.elements[26] >= 1) => {
@@ -980,7 +994,7 @@ export const assignResetInformation = {
     },
     solarHardcap: () => {
         effectsCache.S3SolarDelay = calculateEffects.massGain();
-        let effectS1 = effectsCache.star[2];
+        let effectS1 = global.collapseInfo.starEffect[2];
         if (player.elements[10] >= 1) { effectS1 *= 2; }
         if (player.researchesExtra[4][1] >= 1) { effectS1 *= calculateEffects.S4Extra1(); }
         effectsCache.S1SolarDelay = effectS1;
@@ -1053,6 +1067,26 @@ export const assignResetInformation = {
         return (global.inflationInfo.newFluid = ((Math.log2(Math.max(player.buildings[6][0].current.toNumber() / 1e8, 1)) + player.darkness.energy) * (2 ** player.tree[0][7]) +
             effective ** (1 / soft)) ** soft - effective);
     },
+    activeStages: () => {
+        const current = player.stage.current;
+        const activeAll = global.stageInfo.activeAll;
+        activeAll.length = 0;
+        if (player.inflation.vacuum) {
+            activeAll.push(1);
+            if (player.researchesExtra[1][2] >= 2) { activeAll.push(2); }
+            if (current >= 2) { activeAll.push(3); } //player.researchesExtra[1][2] >= 1
+            if (current >= 4) { activeAll.push(4); } //player.accretion.rank >= 6
+            if (current >= 5 && player.strangeness[5][3] >= 1) { activeAll.push(5); } //player.elements[26] >= 1
+        } else {
+            const stability = player.challenges.active === 1;
+            if ((!stability && player.milestones[1][1] >= 6) || current === 1) { activeAll.push(1); }
+            if ((!stability && player.milestones[2][1] >= 7) || current === 2) { activeAll.push(2); }
+            if ((!stability && player.milestones[3][1] >= 7) || current === 3) { activeAll.push(3); }
+            if (current >= 4) { activeAll.push(4); }
+            if (current >= 5) { activeAll.push(5); } //player.elements[26] >= 1
+        }
+        if (player.progress.main >= 18) { activeAll.push(6); } //current >= 6
+    },
     /** Interstellar only, also assigns related cache */
     quarksGain: () => {
         let multiplier = global.mergeInfo.galaxies + 1;
@@ -1098,8 +1132,8 @@ export const buyBuilding = (index: number, stageIndex: number, howMany = player.
         }
     } else if (stageIndex === 5 && index === 3) {
         currency = player.collapse.mass;
-        free = true; //Only used to skip budget decrease, but must have howMany set to 1
-        howMany = 1;
+        if (player.strangeness[4][4] < 3) { howMany = 1; }
+        free = true;
     } else if (stageIndex === 6) {
         currency = player.buildings[6][0].current;
     } else {
@@ -1183,7 +1217,10 @@ export const buyBuilding = (index: number, stageIndex: number, howMany = player.
         }
     } else /*if (stageIndex === 5 && index === 3)*/ {
         global.mergeInfo.galaxies += afford;
-        reset('galaxy', player.inflation.vacuum ? (player.tree[1][5] >= 4 ? [1, 3, 4, 5] : [1, 2, 3, 4, 5]) : [4, 5]);
+        if (player.strangeness[5][4] >= 2) {
+            if (player.strangeness[4][4] < 3) { player.collapse.mass = 0.01235; }
+            player.merge.since = 0;
+        } else { reset('galaxy', player.inflation.vacuum ? (player.tree[1][5] >= 4 ? [1, 3, 4, 5] : [1, 2, 3, 4, 5]) : [4, 5]); }
         global.mergeInfo.score = calculateEffects.mergeScore();
         assignMaxLevel(0, 4, 'researches');
         assignMaxLevel(1, 4, 'researches');
@@ -1236,7 +1273,7 @@ export const calculateBuildingsCost = (index: number, stageIndex: number): Overl
         if (player.elements[8] >= 1) { increase -= 0.05; }
         if (index === 5 && player.challenges.active === 0) { increase *= 10; }
         firstCost /= 2 ** player.strangeness[4][1];
-        if (player.researchesExtra[4][3] >= 1) { firstCost /= effectsCache.star[1]; }
+        if (player.researchesExtra[4][3] >= 1) { firstCost /= global.collapseInfo.starEffect[1]; }
         if (player.elements[13] >= 1) { firstCost /= 100; }
         if (index === 1) {
             if (player.strangeness[4][7] >= 2) { firstCost /= global.strangeInfo.stageBoost[4]; }
@@ -1249,7 +1286,7 @@ export const calculateBuildingsCost = (index: number, stageIndex: number): Overl
             } else if (player.challenges.active === 1) {
                 increase += 0.01;
             }
-            if (player.upgrades[6][1] === 1) { firstCost /= global.mergeInfo.score / 1e4 + 1; }
+            if (player.upgrades[6][1] === 1) { firstCost /= global.mergeInfo.score / 2e4 + 1; }
         } else if (player.challenges.active === 0 && player.toggles.supervoid) {
             firstCost *= 100;
         }
@@ -1305,7 +1342,7 @@ export const buyVerse = (index: number, auto = false): boolean => {
 export const calculateVerseCost = (index: number): number => {
     if (index !== 0) { return 2 + player.verses[1].true; }
     let base = 120 * 1.5 ** calculateEffects.trueVerses();
-    const maxSafe = calculateEffects.mergeMaxResets(false);
+    const maxSafe = calculateEffects.mergeMaxResets();
     if (player.merge.resets > maxSafe) { base *= (player.merge.resets + 1) / (maxSafe + 1); }
     return Math.ceil(base);
 };
@@ -1873,8 +1910,8 @@ export const buyStrangeness = (upgrade: number, stageIndex: number, type: 'stran
                 assignMaxLevel(2, 0, 'inflation', true);
                 assignMaxLevel(7, 0, 'inflation', true);
             } else if (upgrade === 3) {
-                player.cosmon[0].current += 1 + player.verses[1].true;
-                player.cosmon[0].total += 1 + player.verses[1].true;
+                player.cosmon[0].current += tree[3] + 1;
+                player.cosmon[0].total += tree[3] + 1;
             }
         }
         assignUpgradeCost(upgrade, stageIndex, 'inflation');
@@ -1888,7 +1925,7 @@ export const buyStrangeness = (upgrade: number, stageIndex: number, type: 'stran
 };
 
 /** Returns true if refund successfull or nothing to refund */
-export const inflationRefund = async(noConfirmation = false, loadout = false): Promise<boolean> => {
+export const inflationRefundUser = async(noConfirmation = false, loadout = false): Promise<boolean> => {
     const inflaton = player.cosmon[0];
     if (inflaton.current === inflaton.total && player.tree[0][0] < 1) { return true; }
     const challenge = player.challenges.active;
@@ -2001,9 +2038,9 @@ export const calculateTreeCost = (index: number, stageIndex: number, level = pla
         } else if (index === 0 || index === 1 || index === 2) {
             let base = Math.floor(level / 4);
             if (index === 2) { base += 2; }
-            const steps = (base + 1) * base / 2;
-            if (index !== 2) { firstCost += index === 0 ? steps : -steps; }
+            const steps = 2 ** base - 1;
             scaling *= steps + 1;
+            if (index !== 2) { firstCost += index === 0 ? steps : -steps; }
         }
     }
 
@@ -2075,8 +2112,7 @@ export const assignMaxLevel = (research: number, stageIndex: number, type: 'rese
                 const universes = player.verses[0].true[player.inflation.vacuum ? 0 : 1];
                 max = (universes >= 6 ? 4 : universes >= 5 ? 2 : 1) + player.merge.rewards[1];
             } else if (research === 3) {
-                max = Math.max(player.verses[0].true[player.inflation.vacuum ? 0 : 1] - 3, 1);
-                if (player.elements[36] >= 1) { max += player.verses[0].true[player.inflation.vacuum ? 1 : 0]; }
+                max = calculateEffects.S5Extra3Max(true);
             } else if (research === 4) {
                 max = player.verses[0].true[player.inflation.vacuum ? 0 : 1] >= 10 ? 2 : 1;
             }
@@ -2172,6 +2208,8 @@ export const assignMaxLevel = (research: number, stageIndex: number, type: 'rese
             } else if (research === 2) {
                 max = 2;
                 if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
+            } else if (research === 4) {
+                max = player.inflation.vacuum && player.challenges.void[5] >= 3 ? 2 : 1;
             } else if (research === 6) {
                 max = !player.inflation.vacuum && (player.milestones[5][0] >= 8 || player.verses[0].current >= 8) ? 2 : 1;
             } else if (research === 7) {
@@ -2191,11 +2229,11 @@ export const assignMaxLevel = (research: number, stageIndex: number, type: 'rese
             } else if (research === 2) {
                 max = 8 + player.tree[2][2];
             } else if (research === 7) {
-                max = player.tree[2][2];
+                max = 1 + player.tree[2][2];
             }
         } else if (stageIndex === 1) {
             if (research < 3) {
-                max = (research === 2 ? 4 : 8) + (4 * player.tree[2][1]);
+                max = (research === 2 ? 5 : 9) + (4 * player.tree[2][1]);
             } else if (research === 3) {
                 max = Math.floor(logAny(3 * (player.cosmon[1].total - player.cosmon[1].current) / 8 + 1, 4));
                 if (isNaN(max)) { max = 0; } //In case of negative spent Cosmons
@@ -2420,7 +2458,7 @@ const autoStrangeness = () => {
     if (auto.length === 0) { auto[0] = [-1, 0]; }
 };
 
-const endResetCheck = (peak = false): boolean => {
+const endResetCheck = (peak = false/*, auto = false*/): boolean => {
     if (global.versesInfo.true < 1 && player.darkness.energy < 1000) { return false; }
 
     if (peak) {
@@ -2433,16 +2471,21 @@ const endResetCheck = (peak = false): boolean => {
     return true;
 };
 export const endResetUser = async(multiverse = false) => {
-    if (multiverse) {
-        if (!checkVerse(1) || calculateVerseCost(1) > global.versesInfo.types) { return false; }
-    } else if (!endResetCheck() || player.progress.main < 20) { return; }
+    if (!endResetCheck(true) || player.progress.main < 20 || //Updates peak rate
+        (multiverse && (!checkVerse(1) || calculateVerseCost(1) > global.versesInfo.types))) { return; }
 
     if (player.toggles.confirm[6] !== 'None') {
+        const type = !multiverse && player.inflation.vacuum && player.darkness.energy >= 1000 ? 1 : 0;
         const array = [];
-        if (!multiverse && calculateVerseCost(1) <= global.versesInfo.types && player.darkness.energy < 1000) {
-            array.push('can do Big Crunch by creating Multiverse instead');
+        if (type === 0 && !multiverse) {
+            if (calculateVerseCost(1) <= global.versesInfo.types) {
+                array.push('can do Big Crunch by creating Multiverse instead');
+            }
+            if (player.strangeness[6][3] >= 1) {
+                array.push('can do Big Rip instead of Big Crunch');
+            }
         }
-        if (checkVerse(0) && calculateVerseCost(0) <= global.mergeInfo.score) {
+        if (checkVerse(0) && calculateVerseCost(0) <= global.mergeInfo.score && (type !== 1 || player.verses[0].lowest[0] > global.versesInfo.true)) {
             array.push('can create the Universe');
         }
         if (!player.inflation.falseDone) {
@@ -2451,7 +2494,7 @@ export const endResetUser = async(multiverse = false) => {
         if (player.toggles.confirm[6] === 'All') { array.push("'All' confirmation is enabled"); }
         if (array.length !== 0) {
             if (!await Confirm(`Prevented End reset because ${array.join(',\nAlso ')}\nReset anyway?`)) { return; }
-            if (!multiverse && !endResetCheck()) { return Notify('End reset canceled, requirements are no longer met'); }
+            if (!endResetCheck(true) && !multiverse) { return Notify('End reset canceled, requirements are no longer met'); }
         }
     }
 
@@ -2496,13 +2539,12 @@ const endReset = (multiverse = false) => {
 };
 
 /** Returns true for Auto, only if reset happened */
-export const stageResetCheck = (stageIndex: number, quarks = null as number | null): boolean => {
+export const stageResetCheck = (stageIndex: number, peak = false, quarks = null as number | null): boolean => {
     if (stageIndex === 5) {
         if (player.challenges.active === 0 && player.toggles.supervoid) { return false; }
-        if (quarks !== null) {
-            if (player.elements[26] < 0.5) { return false; }
-            assignResetInformation.quarksGain();
-
+        if (player.elements[26] < 0.5) { return false; }
+        assignResetInformation.quarksGain();
+        if (peak) {
             const peak = player.stage.peak;
             const peakCheck = global.strangeInfo.strange0Gain / player.time.stage;
             if (peak[0] < peakCheck) {
@@ -2513,19 +2555,18 @@ export const stageResetCheck = (stageIndex: number, quarks = null as number | nu
                 }
                 peak[1] = player.time.stage;
             }
-
-            if (player.elements[26] < 1) { return false; }
+        }
+        if (player.elements[26] < 1) { return false; }
+        if (quarks !== null) {
             if (player.challenges.active !== 1) { gainStrange(0, quarks); }
 
             if (!player.toggles.auto[0] || player.strangeness[5][6] < (player.inflation.vacuum ? 1 : 2) || player.challenges.active !== null ||
-                (player.toggles.normal[4] && player.toggles.auto[9] && player.upgrades[5][3] === 1 && player.strangeness[5][9] >= 1 && player.merge.input[0] <= 0 && (player.inflation.vacuum || (player.tree[1][9] >= 1 && player.tree[0][4] >= 1)) && player.merge.resets < calculateEffects.mergeMaxResets())) { return false; }
+                (player.toggles.normal[4] && player.toggles.auto[9] && player.upgrades[5][3] === 1 && player.strangeness[5][9] >= 1 && player.merge.input[0] <= 0 && (player.inflation.vacuum || (player.tree[1][9] >= 1 && player.tree[0][4] >= 1)) && player.merge.resets < calculateEffects.mergeMaxResets(true))) { return false; }
             const which = stageResetType();
-            if (player.stage.input[which] <= 0 || player.stage.input[which] > (which === 3 ? player.time.stage - peak[1] : which === 2 ? player.time.stage : global.strangeInfo.strange0Gain)) { return false; }
+            if (player.stage.input[which] <= 0 || player.stage.input[which] > (which === 3 ? player.time.stage - player.stage.peak[1] : which === 2 ? player.time.stage : global.strangeInfo.strange0Gain)) { return false; }
             stageResetReward(stageIndex);
             return true;
         }
-        if (player.elements[26] < 1) { return false; }
-        assignResetInformation.quarksGain();
         return true;
     } else if (player.inflation.vacuum) { return false; }
     if (stageIndex === 6) {
@@ -2538,9 +2579,8 @@ export const stageResetCheck = (stageIndex: number, quarks = null as number | nu
         if (player.buildings[1][3].current.lessThan(1.67133125e21)) { return false; }
     } else { return false; }
 
+    if (peak && player.stage.peak[1] === 0 && stageIndex === Math.min(player.stage.current, 5)) { player.stage.peak[1] = player.time.stage; }
     if (quarks !== null) { //Just checks if auto
-        if (player.stage.peak[1] === 0 && stageIndex === Math.min(player.stage.current, 5)) { player.stage.peak[1] = player.time.stage; }
-
         if (!player.toggles.auto[0] || player.strangeness[5][6] < 1) { return false; }
         if (stageIndex === 6) {
             if (player.challenges.active === 1) { return false; }
@@ -2556,16 +2596,16 @@ export const stageResetCheck = (stageIndex: number, quarks = null as number | nu
 };
 export const stageResetUser = async() => {
     const active = player.inflation.vacuum || (player.stage.active === 4 && player.progress.main >= 10) ? 5 : player.stage.active;
-    if (!stageResetCheck(active)) { return; }
+    if (!stageResetCheck(active, true)) { return; }
 
     if (player.toggles.confirm[0] !== 'None') {
         const array = [];
         if (active === 5) {
-            if (player.inflation.vacuum || (player.tree[0][4] >= 1 && player.challenges.active !== 1)) {
+            if (player.inflation.vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && player.challenges.active !== 1)) {
                 if (checkVerse(0) && calculateVerseCost(0) <= global.mergeInfo.score) {
                     array.push('can create the Universe');
                 }
-                if (player.upgrades[5][3] === 1 && player.merge.resets < calculateEffects.mergeMaxResets()) {
+                if (player.upgrades[5][3] === 1 && player.merge.resets < calculateEffects.mergeMaxResets(true)) {
                     array.push('still capable to do more Merge resets');
                 }
             } else if ((!player.inflation.falseDone || player.challenges.active === 1) && player.upgrades[5][3] === 1 && player.buildings[5][3].true >= calculateEffects.mergeRequirement()) {
@@ -2584,7 +2624,7 @@ export const stageResetUser = async() => {
         if (player.toggles.confirm[0] === 'All') { array.push("'All' confirmation is enabled"); }
         if (array.length !== 0) {
             if (!await Confirm(`Prevented ${!player.inflation.vacuum ? `${global.stageInfo.word[active === 5 ? 4 : active]} ` : ''}Stage reset because ${array.join(',\nAlso ')}\nReset anyway?`)) { return; }
-            if (!stageResetCheck(active)) { return Notify('Stage reset canceled, requirements are no longer met'); }
+            if (!stageResetCheck(active, true)) { return Notify('Stage reset canceled, requirements are no longer met'); }
         }
     }
     stageResetReward(active);
@@ -2747,9 +2787,9 @@ export const setActiveStage = (stage: number, active = stage) => {
     getId(`stageSwitch${stage}`).style.textDecoration = 'underline' + (global.trueActive !== stage ? ' dashed' : '');
 
     if (global.tabs.current === 'upgrade') {
-        if (global.tabs.upgrade.current === 'Elements' && stage !== 4 && stage !== 5) { switchTab('upgrade', 'Upgrades'); }
+        if (global.tabs.upgrade.current === 'Elements' && stage !== 4 && stage !== 5) { switchTab('upgrade', 'Upgrades', true); }
     } else if (global.tabs.current === 'Elements') {
-        if (stage !== 4 && stage !== 5) { switchTab('upgrade'); }
+        if (stage !== 4 && stage !== 5) { switchTab('upgrade', null, true); }
     }
 };
 
@@ -2963,9 +3003,9 @@ const collapseResetCheck = (remnants = false): boolean => {
                 collapse.stars[0] += info.starCheck[0];
                 collapse.stars[1] += info.starCheck[1];
                 collapse.stars[2] += info.starCheck[2];
-                effectsCache.star[0] = calculateEffects.star[0]();
-                effectsCache.star[1] = calculateEffects.star[1]();
-                effectsCache.star[2] = calculateEffects.star[2]();
+                info.starEffect[0] = calculateEffects.star[0]();
+                info.starEffect[1] = calculateEffects.star[1]();
+                info.starEffect[2] = calculateEffects.star[2]();
                 assignResetInformation.newStars(true);
                 assignResetInformation.newMass();
                 awardVoidReward(4);
@@ -2982,7 +3022,7 @@ const collapseResetCheck = (remnants = false): boolean => {
 
         if (player.strangeness[5][4] >= 1 && player.toggles.buildings[5][3] && player.researchesExtra[5][0] >= 1) {
             let galaxyCost = calculateBuildingsCost(3, 5).toNumber();
-            if (level < 2 && player.verses[0].current >= 2 && (!player.inflation.vacuum || galaxyCost > global.collapseInfo.solarCap)) { galaxyCost /= calculateEffects.star[2](true) / effectsCache.star[2]; }
+            if (level < 2 && player.verses[0].current >= 2 && (!player.inflation.vacuum || galaxyCost > global.collapseInfo.solarCap)) { galaxyCost /= calculateEffects.star[2](true) / info.starEffect[2]; }
             if (galaxyCost <= info.newMass) {
                 collapseReset();
                 return true;
@@ -2999,14 +3039,14 @@ const collapseResetCheck = (remnants = false): boolean => {
                 return true;
             }
         }
-        const massBoost = (calculateEffects.mass(true) / calculateEffects.mass()) * (calculateEffects.S4Research4(true) / calculateEffects.S4Research4()) * ((1 + (calculateEffects.S5Upgrade2(true) - calculateEffects.S5Upgrade2()) / effectsCache.galaxyBase) ** (player.buildings[5][3].true * 2));
+        const massBoost = (calculateEffects.mass(true) / calculateEffects.mass()) * (calculateEffects.S4Research4(true) / calculateEffects.S4Research4()) * ((1 + (calculateEffects.S5Upgrade2(true) - calculateEffects.S5Upgrade2()) / global.mergeInfo.base) ** (player.buildings[5][3].true * 2));
         if (massBoost >= collapse.input[0]) {
             collapseReset();
             return true;
         } else if (level >= 2) { return false; }
         const starProd = global.buildingsInfo.producing[4];
         const restProd = new Overlimit(starProd[1]).allPlus(starProd[3], starProd[4], starProd[5]);
-        if (!(massBoost * new Overlimit(starProd[2]).multiply(calculateEffects.star[0](true) / effectsCache.star[0]).plus(restProd).divide(restProd.plus(starProd[2])).toNumber() * (calculateEffects.star[1](true) / effectsCache.star[1]) * (calculateEffects.star[2](true) / effectsCache.star[2]) >= collapse.input[0])) { return false; } //Done this way to remove NaN
+        if (!(massBoost * new Overlimit(starProd[2]).multiply(calculateEffects.star[0](true) / info.starEffect[0]).plus(restProd).divide(restProd.plus(starProd[2])).toNumber() * (calculateEffects.star[1](true) / info.starEffect[1]) * (calculateEffects.star[2](true) / info.starEffect[2]) >= collapse.input[0])) { return false; } //Done this way to remove NaN
         collapseReset();
         return true;
     }
@@ -3108,10 +3148,10 @@ const mergeResetCheck = (rewards = false as null | boolean): boolean => {
                 return true;
             }
         }
-        if (merge.resets >= calculateEffects.mergeMaxResets() || (merge.input[1] !== 0 ? merge.since < merge.input[1] : assignResetInformation.timeUntil() > 0) || galaxies < Math.max(merge.input[0], 1)) { return false; }
+        if (merge.resets >= calculateEffects.mergeMaxResets(true) || (merge.input[1] !== 0 ? merge.since < merge.input[1] : assignResetInformation.timeUntil() > 0) || galaxies < Math.max(merge.input[0], 1)) { return false; }
         mergeReset();
     }
-    return (galaxies >= 1 && merge.resets < calculateEffects.mergeMaxResets()) || (global.sessionToggles[2] && player.inflation.vacuum && player.challenges.stability >= 4 && player.challenges.active === null);
+    return (galaxies >= 1 && merge.resets < calculateEffects.mergeMaxResets(true)) || (global.sessionToggles[2] && player.inflation.vacuum && player.challenges.stability >= 4 && player.challenges.active === null);
 };
 export const mergeResetUser = async() => {
     if (!mergeResetCheck()) { return; }
@@ -3191,7 +3231,7 @@ const nucleationResetCheck = (auto = false): boolean => {
         if (player.verses[0].lowest[0] > 3) { return false; }
         if (global.dischargeInfo.energyStage[6] <= player.darkness.energy) {
             const post = calculateEffects.darkFluid(true);
-            if ((post / effectsCache.fluid) * (calculateEffects.effectiveDarkEnergy(post) / calculateEffects.effectiveDarkEnergy()) ** (player.researchesExtra[6][3] / 40) < player.darkness.input) { return false; }
+            if ((post / global.inflationInfo.fluidEffect) * (calculateEffects.effectiveDarkEnergy(post) / calculateEffects.effectiveDarkEnergy()) ** (player.researchesExtra[6][3] / 40) < player.darkness.input) { return false; }
         }
         nucleationReset();
         return true;
@@ -3204,7 +3244,7 @@ export const nucleationResetUser = async() => {
     if (player.toggles.confirm[7] !== 'None') {
         const array = [];
         const post = calculateEffects.darkFluid(true);
-        if (player.darkness.energy >= global.dischargeInfo.energyStage[6] && (post / effectsCache.fluid) * (calculateEffects.effectiveDarkEnergy(post) / calculateEffects.effectiveDarkEnergy()) ** (player.researchesExtra[6][3] / 40) < 1.1) {
+        if (player.darkness.energy >= global.dischargeInfo.energyStage[6] && (post / global.inflationInfo.fluidEffect) * (calculateEffects.effectiveDarkEnergy(post) / calculateEffects.effectiveDarkEnergy()) ** (player.researchesExtra[6][3] / 40) < 1.1) {
             array.push(`boost from doing it is below ${format(1.1)}x`);
         }
         if (player.stage.active !== 6) {
@@ -3224,7 +3264,7 @@ export const nucleationResetUser = async() => {
 
 const nucleationReset = () => {
     player.darkness.fluid += global.inflationInfo.newFluid;
-    effectsCache.fluid = calculateEffects.darkFluid();
+    global.inflationInfo.fluidEffect = calculateEffects.darkFluid();
     reset('rank', [6]); //Has to be 'collapse', but all Energy researches are immune anyway
 };
 
@@ -3416,6 +3456,7 @@ const awardVoidReward = (index: number): void => {
                 assignMaxLevel(7, 5, 'strangeness', true);
                 assignMaxLevel(8, 5, 'strangeness', true);
             } else if (progress === 3) {
+                assignMaxLevel(4, 5, 'strangeness', true);
                 assignMaxLevel(9, 5, 'strangeness', true);
             }
         }

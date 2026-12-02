@@ -44,7 +44,7 @@ export const globalSave: globalSaveType = {
     } as globalSaveType['numbers'],
     resources: ['energy', 'drops', 'accretion_mass', 'stardust'],
     resourcesXY: ['', ''],
-    toggles: [false, false, false, false, false, false, true, false, false, false, false],
+    toggles: [false, false, false, false, false, false, true, false, false, false, false, false],
     format: ['.', ''],
     theme: null,
     slot: 0,
@@ -190,7 +190,8 @@ export const specialHTML: specialHTMLType = { //Images here are from true vacuum
             'UpgradeG4.png',
             'UpgradeG5.png',
             'UpgradeG6.png',
-            'UpgradeG7.png'
+            'UpgradeG7.png',
+            'UpgradeG8.png'
         ], [
             'UpgradeD1.png',
             'Merge%20score.png'
@@ -950,13 +951,13 @@ export const Notify = (text: string) => {
 };
 
 /** Notify about error in the code with a cooldown of 20 seconds */
-export const errorNotify = (text: string) => {
+export const errorNotify = (text: string, identifier = text) => {
     const errorCooldowns = specialHTML.errorCooldowns;
-    if (errorCooldowns.has(text)) { return; }
+    if (errorCooldowns.has(identifier)) { return; }
 
     Notify(text);
-    errorCooldowns.add(text);
-    setTimeout(() => { errorCooldowns.delete(text); }, 2e4);
+    errorCooldowns.add(identifier);
+    setTimeout(() => { errorCooldowns.delete(identifier); }, 2e4);
 };
 
 export const changeFontSize = (initial = false) => {
@@ -1039,7 +1040,9 @@ export const enableLightness = (firstLoad = false) => {
     for (let i = 0; i < darknessInfo.rewardText.length; i++) {
         darknessInfo.rewardText[i] = darknessInfo.rewardText[i].replace(Dark, Light);
     }
-    (getId('challenge3') as HTMLInputElement).alt = darknessInfo.name;
+    const challengeImage = getId('challenge3') as HTMLInputElement;
+    challengeImage.src = `Used_art/${folder}Darkness.png`;
+    challengeImage.alt = darknessInfo.name;
     getQuery('#darknessTier > span').textContent = darknessInfo.name;
     global.strangenessInfo[6].name[3] = darknessInfo.name;
     (getId('strange4Stage6') as HTMLInputElement).alt = darknessInfo.name;
@@ -1613,10 +1616,9 @@ export const MDStrangenessPage = (stageIndex: number | null) => {
 };
 
 export const checkProgress = () => {
-    const index = player.inflation.vacuum ? 0 : 1;
-    for (let i = player.progress.element[index] + 1; i < global.elementsInfo.cost.length; i++) {
+    for (let i = player.progress.element + 1; i < global.elementsInfo.cost.length; i++) {
         if (player.elements[i] === 0) { break; }
-        player.progress.element[index] = i;
+        player.progress.element = i;
     }
 
     const progress = player.progress.main;
@@ -1640,6 +1642,7 @@ export const checkProgress = () => {
         if (progress === 16) { return; }
         if (player.stage.current >= 5) { return progressUp(16); }
         if (progress === 15) { return; }
+        player.progress.element = 0;
         progressUp(15, 6);
     } else if (progress < 19) {
         if (player.verses[0].total >= 1) { return progressUp(19, 9); }
@@ -1765,7 +1768,7 @@ const playEvent = (event: number, replay = true) => {
     } else if (event === 12) {
         text = `${format(1000)} ${global.april.dark} energy allows to do a more advanced End reset ‒ 'Big Rip', this one increases rewards base by +1 per bonus Universe.\n(Doing it for the first time will also unlock new Inflation that helps with creation of new types of self-made Universes)`;
     } else if (event === 13) {
-        text = "Unlocked a new Verse ‒ 'Multiverse' and also another row of Inflations ‒ Tachyon. Creating Multiverse forces Big Crunch, but keeps bonus Universes.\n(Multiverses are not immune to End resets and do not produce anything inside Challenges)";
+        text = "Unlocked a new Verse ‒ 'Multiverse' and also another row of Inflations ‒ Tachyon. Creating Multiverse forces Big crunch, while keeping current non-self-made Universes.\n(Multiverses are not immune to End resets and do not produce anything inside Challenges)";
     }
     if (!replay) {
         text += "\n\n(Can be viewed again with 'Events' button in Settings tab)";
@@ -1826,7 +1829,7 @@ export const openVersionInfo = () => {
     const mainHTML = buildBigWindow('versionHTML');
     if (mainHTML !== null) {
         mainHTML.innerHTML = `<h5><span class="bigWord">Last update:</span> <span id="versionLast" class="whiteText">${global.lastUpdate === 0 ? 'failed to fetch' : new Date(global.lastUpdate).toLocaleString()}</span> <button type="button" id="versionCheck" class="hollowButton">Check</button></h5>
-        <h6>v0.3.0</h6><p>-New content (Multiverse)\n- Rebalances in later parts of game\n- Improved global resources tracker\n- Added default loadout\n- Added save slots\n<a href="https://docs.google.com/document/d/1gCskWPNxLX08npSHQW8u86VvXNhXzNchCdJ9Pec8Rvk/edit?usp=sharing" target="_blank" rel="noopener noreferrer">Full changelog</a></p>
+        <h6>v0.3.0</h6><p>-New content (Multiverse)\n- Rebalances in later parts of game\n- Improved global resources tracker\n- Added default loadout\n- Added save slots\n\n- Added ability to insert data into URL\n<a href="https://docs.google.com/document/d/1gCskWPNxLX08npSHQW8u86VvXNhXzNchCdJ9Pec8Rvk/edit?usp=sharing" target="_blank" rel="noopener noreferrer">Full changelog</a></p>
         <h6>v0.2.8 | v0.2.9</h6><p>- Abyss full rebalance and End reset rework\n- Auto Stage now has different modes\n- Max export rewards is now 12 hours\n\n- Minor balancing and new content for Abyss\n<a href="https://docs.google.com/document/d/1HsAhoa31UsRFGK3BULeXMKHN9exUIIQ_UveKwj2EuMY/edit?usp=sharing" target="_blank" rel="noopener noreferrer">Full changelog</a></p>
         <h6>v0.2.7</h6><p>- Small speed up to Universes\n- Stage resets now save peak Strange quarks</p>
         <h6>v0.2.6</h6><p>- New content (End)\n- Mobile shorcuts are now available outside of related support\n- Ability to change number hotkeys and use numbers for other hotkeys\n- Create all Upgrades button\n- Improved hover text\n\n- Added hotkeys for toggling autos\n<a href="https://docs.google.com/document/d/1IvO79XV49t_3zm6s4YE-ItU-TahYDbZIWhVAPzqjBUM/edit?usp=sharing" target="_blank" rel="noopener noreferrer">Full changelog</a></p>
@@ -1903,7 +1906,7 @@ export const openHotkeys = () => {
         <label id="stageLeftHotkey"><button type="button" class="selectBtn"></button> ‒ <span class="whiteText">change active Stage to the previous one</span></label>
         <label id="makeStructureHotkey"><button type="button" class="selectBtn"></button> ‒ <span class="whiteText">make a Structure</span></label>
         <p id="makeAllHotkey"><span></span> <span class="whiteText">or</span> <label><button type="button" class="selectBtn"></button> ‒ <span class="whiteText">make all Structures</span></label></p>
-        <label id="enterChallengeHotkey"><button type="button" class="selectBtn"></button> ‒ <span class="whiteText">enter the Challenge</span></label>
+        <label id="enterChallengeHotkey"><button type="button" class="selectBtn"></button> ‒ <span class="whiteText">enter or exit Challenge</span></label>
         <p id="exitChallengeHotkey"><span></span> <span class="whiteText">or</span> <label><button type="button" class="selectBtn"></button> ‒ <span class="whiteText">exit out of the current Challenge</span></label></p>
         <div>
             <label id="createAllHotkey"><button type="button" class="selectBtn"></button> ‒ <span class="whiteText">Upgrades</span></label>
@@ -1944,14 +1947,18 @@ export const openHotkeys = () => {
         </div>
         <p>Holding Enter on last selected button will repeatedly press it, also works with Mouse and Touch events on some buttons</p>
         <p>Shift clicking the hotkey will set it to the default value or remove it</p>
-        <p>Numlock being ON can break Numpad hotkeys</p>
-        <label id="hotkeysToggleLabel" class="hasTitle" data-title="Turn ON, if using non-QWERTY layout keyboard">Language dependant hotkeys </label>
+        <p class="redText">Numlock being ON will break Shift on Numpad hotkeys</p>
+        <label id="hotkeysLabel11">Combine Numbers and Numpad hotkeys </label>
+        <label id="hotkeysLabel0" class="hasTitle" data-title="Turn ON, if using non-QWERTY layout keyboard">Language dependant hotkeys </label>
         <button type="button" id="restoreHotkeys" class="selectBtn">Restore default hotkeys values</button>`;
-        const toggle = getId('globalToggle0');
-        const toggleLabel = getId('hotkeysToggleLabel');
-        toggleLabel.addEventListener('mouseenter', showHoverTitle);
-        toggleLabel.append(toggle);
-        toggle.style.display = '';
+        const toggle1 = getId('globalToggle0');
+        const toggleLabel1 = getId('hotkeysLabel0');
+        toggleLabel1.addEventListener('mouseenter', showHoverTitle);
+        toggleLabel1.append(toggle1);
+        toggle1.style.display = '';
+        const toggle2 = getId('globalToggle11');
+        getId('hotkeysLabel11').append(toggle2);
+        toggle2.style.display = '';
         specialHTML.styleSheet.textContent += ` #hotkeysHTML { display: flex; flex-direction: column; align-items: center; row-gap: 0.2em; }
             #hotkeysHTML > div { display: grid; grid-template-columns: 1fr 1fr 1fr; width: 100%; gap: 0.3em; }
             #hotkeysHTML > div label { justify-self: center; width: max-content; }`;
@@ -1985,18 +1992,18 @@ export const openHotkeys = () => {
                     if (event.altKey) { prefix += 'Alt '; }
                     if (number) {
                         if (code.includes('Digit') || code.includes('Numpad')) {
-                            result = prefix + (code.includes('Numpad') ? 'Numpad' : 'Numbers');
+                            result = `${prefix}${code.includes('Numpad') ? 'Numpad' : 'Numbers'}`;
                         } else {
                             getId('hotkeysMessage').textContent = 'Only numbers can be used here';
                             return;
                         }
                     } else {
                         if (code.includes('Digit') || code.includes('Numpad')) {
-                            result = prefix + code.replace('Digit', '').replace('Numpad', 'Num ');
+                            result = `${prefix}${code.replace('Digit', '').replace('Numpad', 'Num ')}`;
                         } else {
                             result = key.length === 1 ? (globalSave.toggles[0] ? key.toUpperCase() : code.replace('Key', '')) :
                                 (globalSave.toggles[0] ? key : code).replaceAll(/([A-Z]+)/g, ' $1').trimStart();
-                            result = result !== '' ? prefix + result : null;
+                            result = result !== '' ? `${prefix}${result}` : null;
                         }
                     }
                     finish();

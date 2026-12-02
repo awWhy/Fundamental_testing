@@ -3,15 +3,15 @@ import { changeSubtab } from './Hotkeys';
 import Overlimit from './Limit';
 import { assignInnerHTML, getClass, getId, getQuery, toggleSwap } from './Main';
 import { effectsCache, global, player } from './Player';
-import { MDStrangenessPage, Notify, checkProgress, globalSave, setTheme, specialHTML } from './Special';
+import { MDStrangenessPage, Notify, checkProgress, errorNotify, globalSave, setTheme, specialHTML } from './Special';
 import { calculateBuildingsCost, stageResetCheck, setActiveStage, calculateEffects, assignBuildingsProduction, assignResetInformation, calculateVerseCost, calculateTreeCost, calculateStrangenessCost } from './Stage';
 import type { gameSubtab, gameTab } from './Types';
 
-/** Tab being null will test current tab/subtab being unlocked and updates subtab list */
-export const switchTab = (tab = null as null | gameTab, subtab = null as null | gameSubtab): void => {
+/** Tab being null will test current tab/subtab being unlocked and updates subtab list. 'Force' forces tab load */
+export const switchTab = (tab = null as null | gameTab, subtab = null as null | gameSubtab, force = false): void => {
     const oldTab = global.tabs.current;
     if (tab === null) {
-        if (!checkTab(oldTab)) { return switchTab('stage'); }
+        if (!checkTab(oldTab)) { return switchTab('stage', null, true); }
 
         let subtabAmount = 0;
         for (const inside of global.tabs[oldTab].list) {
@@ -20,13 +20,14 @@ export const switchTab = (tab = null as null | gameTab, subtab = null as null | 
             if (unlocked) {
                 subtabAmount++;
             } else if (global.tabs[oldTab].current === inside) {
-                switchTab(oldTab, global.tabs[oldTab].list[0]);
+                switchTab(oldTab, global.tabs[oldTab].list[0], true);
             }
         }
         getId('subtabs').style.visibility = subtabAmount > 1 ? '' : 'hidden';
         return;
     } else if (subtab === null) {
         if (oldTab === tab) { return changeSubtab('up'); }
+        if (!force && !checkTab(tab)) { return; }
         getId(`${oldTab}Tab`).style.display = 'none';
         getId(`${oldTab}TabBtn`).classList.remove('tabActive');
 
@@ -43,12 +44,13 @@ export const switchTab = (tab = null as null | gameTab, subtab = null as null | 
                 getId(`${tab}SubtabBtn${inside}`).style.display = '';
                 subtabAmount++;
             } else if (global.tabs[tab].current === inside) {
-                switchTab(tab, global.tabs[tab].list[0]);
+                switchTab(tab, global.tabs[tab].list[0], true);
             }
         }
         getId('subtabs').style.visibility = subtabAmount > 1 ? '' : 'hidden';
         if (globalSave.SRSettings[0]) { getId('SRTab').textContent = `Current tab is ${tab}${subtabAmount > 1 ? ` and subtab is ${global.tabs[tab].current}` : ''}`; }
     } else {
+        if (!force && !checkTab(tab, subtab)) { return; }
         const oldSubtab = global.tabs[tab].current;
         getId(`${tab}Subtab${oldSubtab}`).style.display = 'none';
         getId(`${tab}SubtabBtn${oldSubtab}`).classList.remove('tabActive');
@@ -64,7 +66,7 @@ export const switchTab = (tab = null as null | gameTab, subtab = null as null | 
     if (tab === 'upgrade' ? global.tabs.upgrade.current === 'Elements' : tab === 'Elements') {
         if (active !== 4 && active !== 5) {
             if (tab === 'upgrade' && subtab === null) {
-                switchTab('upgrade', 'Upgrades');
+                switchTab('upgrade', 'Upgrades', true);
             } else {
                 setActiveStage(global.trueActive === 5 ? 5 : 4, global.trueActive);
                 stageUpdate();
@@ -221,7 +223,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
             if (active === 1) {
                 const dischargeInfo = global.dischargeInfo;
                 getId('reset0Button').textContent = dischargeInfo.energyTrue > player.discharge.energy ? 'Reset to regain spent Energy' : `Next goal is ${format(dischargeInfo.next, { padding: true })} Energy`;
-                getQuery('#tritiumEffect > span.last').textContent = format(effectsCache.tritium * speed, { padding: true });
+                getQuery('#tritiumEffect > span').textContent = format(dischargeInfo.tritium * speed, { padding: true });
                 getQuery('#dischargeEffect > span').textContent = format(dischargeInfo.base ** dischargeInfo.total, { padding: true });
                 getQuery('#energySpent > span').textContent = format(dischargeInfo.energyTrue - player.discharge.energy, { padding: 'exponent' });
                 if (vacuum) {
@@ -233,17 +235,17 @@ export const numbersUpdate = (ignoreOffline = false) => {
                 getId('reset0Button').textContent = `Reset for ${format(Math.max(global.vaporizationInfo.get, 0), { padding: true })} Clouds`;
                 getQuery('#cloudEffect > span').textContent = format(calculateEffects.clouds(), { padding: true });
                 if (vacuum) {
-                    getQuery('#molesProduction > span.last').textContent = format(effectsCache.tritium / 6.02214076e23 * speed, { padding: true });
+                    getQuery('#molesProduction > span').textContent = format(global.dischargeInfo.tritium / 6.02214076e23 * speed, { padding: true });
                 }
 
                 const rainNow = calculateEffects.S2Extra1(player.researchesExtra[2][1]);
                 const rainAfter = calculateEffects.S2Extra1(player.researchesExtra[2][1], true);
                 getQuery('#vaporizationBoostTotal > span').textContent = format((calculateEffects.clouds(true) / calculateEffects.clouds()) * (rainAfter / rainNow) * (calculateEffects.S2Extra2(rainAfter) / calculateEffects.S2Extra2(rainNow)), { padding: true });
             } else if (active === 3) {
-                let hoverBase = global.buildingsInfo.hoverText[3][4];
+                let hoverBase = buildingsInfo.hoverText[3][3];
                 if (player.strangeness[3][3] >= 1) { hoverBase += `\nCosmic dust, Planetesimals ^${format(vacuum ? 0.1 : 0.2)} (${format(effectsCache.S3Strange3, { padding: true })})`; }
                 getId('building4ProdDiv').dataset.title = hoverBase;
-                getQuery('#dustSoftcap > span').textContent = format(global.accretionInfo.dustSoft);
+                getQuery('#dustSoftcap > span').textContent = format(global.accretionInfo.softcap);
                 if (player.accretion.rank < global.accretionInfo.maxRank && player.strangeness[3][4] >= 2) { getId('reset0Button').textContent = `Next Rank is in ${format(player.accretion.rank !== 0 ? new Overlimit(calculateEffects.rankCost()).minus(buildings[0].total).max(0) : 0, { padding: true })} Mass`; }
                 if (vacuum) {
                     getQuery('#massProduction > span').textContent = format(new Overlimit(assignBuildingsProduction.S1Build1()).multiply(1.78266192e-33 * speed), { padding: true });
@@ -257,10 +259,10 @@ export const numbersUpdate = (ignoreOffline = false) => {
             } else if (active === 4 || active === 5) {
                 const collapseInfo = global.collapseInfo;
                 const starProd = buildingsInfo.producing[4];
-                let total = player.strangeness[4][4] >= 3 ? 1 : (calculateEffects.mass(true) / calculateEffects.mass()) * (calculateEffects.S4Research4(true) / calculateEffects.S4Research4()) * ((1 + (calculateEffects.S5Upgrade2(true) - calculateEffects.S5Upgrade2()) / effectsCache.galaxyBase) ** (player.buildings[5][3].true * 2));
+                let total = player.strangeness[4][4] >= 3 ? 1 : (calculateEffects.mass(true) / calculateEffects.mass()) * (calculateEffects.S4Research4(true) / calculateEffects.S4Research4()) * ((1 + (calculateEffects.S5Upgrade2(true) - calculateEffects.S5Upgrade2()) / global.mergeInfo.base) ** (player.buildings[5][3].true * 2));
                 if (player.strangeness[4][4] < 2) {
                     const restProd = new Overlimit(starProd[1]).allPlus(starProd[3], starProd[4], starProd[5]);
-                    total *= new Overlimit(starProd[2]).multiply(calculateEffects.star[0](true) / effectsCache.star[0]).plus(restProd).divide(restProd.plus(starProd[2])).replaceNaN(1).toNumber() * (calculateEffects.star[1](true) / effectsCache.star[1]) * (calculateEffects.star[2](true) / effectsCache.star[2]);
+                    total *= new Overlimit(starProd[2]).multiply(calculateEffects.star[0](true) / collapseInfo.starEffect[0]).plus(restProd).divide(restProd.plus(starProd[2])).replaceNaN(1).toNumber() * (calculateEffects.star[1](true) / collapseInfo.starEffect[1]) * (calculateEffects.star[2](true) / collapseInfo.starEffect[2]);
                 }
 
                 if (active === 4) {
@@ -269,7 +271,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
                     for (let i = 0; i < 3; i++) {
                         getId(`special${i + 1}Cur`).textContent = format(player.collapse.stars[i], { padding: 'exponent' });
                         getId(`special${i + 1}Get`).textContent = format(collapseInfo.starCheck[i], { padding: 'exponent' });
-                        getQuery(`#star${i + 1}Effect > span.last`).textContent = format(effectsCache.star[i], { padding: true });
+                        getQuery(`#star${i + 1}Effect > span`).textContent = format(collapseInfo.starEffect[i], { padding: true });
                     }
                     if (player.strangeness[4][4] < 3) { getQuery('#collapseBoostTotal > span').textContent = format(total, { padding: true }); }
                     if (vacuum) {
@@ -283,7 +285,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
                         const mergeInfo = global.mergeInfo;
 
                         const mergeEffects = [calculateEffects.reward[0](), calculateEffects.reward[1]()];
-                        const remaining = calculateEffects.mergeMaxResets() - merge.resets;
+                        const remaining = calculateEffects.mergeMaxResets(true) - merge.resets;
                         getId('reset0Button').textContent = `Can reset ${remaining} more time${remaining !== 1 ? 's' : ''}`;
                         for (let i = 0; i < 2; i++) {
                             getId(`special${i + 1}Cur`).textContent = format(merge.rewards[i], { padding: 'exponent' });
@@ -305,17 +307,17 @@ export const numbersUpdate = (ignoreOffline = false) => {
                         const requirement = vacuum ? 0 : calculateEffects.mergeRequirement();
                         getId('reset0Button').textContent = player.buildings[5][3].true >= requirement && player.progress.main >= 15 ? `Change Vacuum state to ${!vacuum}` : `Requires ${format(requirement)} Galaxies`;
                     }
-                    const names = global.buildingsInfo.name[4];
-                    let hoverBase1 = `${global.buildingsInfo.hoverText[5][0]}:\n${names[1]}`;
+                    const names = buildingsInfo.name[4];
+                    let hoverBase1 = `${buildingsInfo.hoverText[5][0]}:\n${names[1]}`;
                     for (let i = 2; i < player.researches[5][0] + 2; i++) { hoverBase1 += `, ${names[i]}`; }
                     getId('building1ProdDiv').dataset.title = hoverBase1;
                     const max = vacuum ? 5 : 4;
-                    let hoverBase2 = `${global.buildingsInfo.hoverText[5][1]}:\n${names[max]}`;
+                    let hoverBase2 = `${buildingsInfo.hoverText[5][1]}:\n${names[max]}`;
                     for (let i = 1; i < player.researches[5][1] + 1; i++) { hoverBase2 += `, ${names[max - i]}`; }
                     getId('building2ProdDiv').dataset.title = hoverBase2;
                     getQuery('#elementsProductionS5 > span').textContent = format(new Overlimit(starProd[1]).allPlus(starProd[2], starProd[3], starProd[4], starProd[5]).multiply(speed), { padding: true });
                     if (player.strangeness[4][4] < 3) {
-                        if (player.strangeness[4][4] < 2) { getQuery('#mainCapPostS5 > span').textContent = format(collapseInfo[vacuum ? 'solarCap' : 'newMass'] * (calculateEffects.star[2](true) / effectsCache.star[2]), { padding: true }); }
+                        if (player.strangeness[4][4] < 2) { getQuery('#mainCapPostS5 > span').textContent = format(collapseInfo[vacuum ? 'solarCap' : 'newMass'] * (calculateEffects.star[2](true) / collapseInfo.starEffect[2]), { padding: true }); }
                         getQuery('#collapseBoostTotalS5 > span').textContent = format(total, { padding: true });
                     }
                     getQuery('#mainCapS5 > span').textContent = format(collapseInfo.newMass, { padding: true });
@@ -379,9 +381,9 @@ export const numbersUpdate = (ignoreOffline = false) => {
 
                 if (player.strangeness[6][3] >= 1) {
                     getId('reset0Button').textContent = `Reset for ${format(Math.max(assignResetInformation.newFluid(), 0), { padding: true })} ${global.april.dark} fluid`;
-                    getQuery('#darkEnergySpent > span.last').textContent = format(global.dischargeInfo.energyStage[6] - player.darkness.energy, { padding: 'exponent' });
+                    getQuery('#darkEnergySpent > span:not(.aprilLight)').textContent = format(global.dischargeInfo.energyStage[6] - player.darkness.energy, { padding: 'exponent' });
                     const darkPost = calculateEffects.darkFluid(true);
-                    getQuery('#nucleationBoostTotal > span').textContent = format((darkPost / effectsCache.fluid) * (calculateEffects.effectiveDarkEnergy(darkPost) / calculateEffects.effectiveDarkEnergy()) ** (player.researchesExtra[6][3] / 40), { padding: true });
+                    getQuery('#nucleationBoostTotal > span').textContent = format((darkPost / global.inflationInfo.fluidEffect) * (calculateEffects.effectiveDarkEnergy(darkPost) / calculateEffects.effectiveDarkEnergy()) ** (player.researchesExtra[6][3] / 40), { padding: true });
                 }
                 if (vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && challenge !== 1)) {
                     const merge = player.merge;
@@ -389,11 +391,11 @@ export const numbersUpdate = (ignoreOffline = false) => {
                     getId('mergeScore1Cur').textContent = format(merge.rewards[0] * 2, { padding: 'exponent' });
                     getId('mergeScore2Cur').textContent = format(merge.rewards[1] * 4, { padding: 'exponent' });
                     getId('mergeScoreTotal').textContent = format(mergeInfo.score, { padding: 'exponent' });
-                    const maxSafe = calculateEffects.mergeMaxResets(false);
+                    const maxSafe = calculateEffects.mergeMaxResets();
                     getId('mergeScoreAfter').textContent = format(calculateEffects.mergeScorePost(maxSafe), { padding: 'exponent' });
 
                     getQuery('#mergeResetsS6 > span').textContent = format(merge.resets, { padding: 'exponent' });
-                    getQuery('#mergeResetsS6 > span:nth-of-type(2)').textContent = format(calculateEffects.mergeMaxResets(), { padding: 'exponent' });
+                    getQuery('#mergeResetsS6 > span:nth-of-type(2)').textContent = format(calculateEffects.mergeMaxResets(true), { padding: 'exponent' });
                     getQuery('#mergeResetsS6Safe > span').textContent = format(maxSafe, { padding: 'exponent' });
                 }
                 getQuery('#universeTime > span').textContent = format(player.inflation.age, { type: 'time' });
@@ -415,7 +417,6 @@ export const numbersUpdate = (ignoreOffline = false) => {
             getQuery('#stageTime > span').textContent = format(player.stage.time, { type: 'time' });
             getQuery('#stageTimeReal > span').textContent = format(player.time.stage, { type: 'time' });
             getQuery('#globalSpeed > span').textContent = format(speed, { padding: true });
-            if (player.time.excess < 0) { getQuery('#gameDisabled > span').textContent = format(-player.time.excess / 1000, { type: 'time' }); }
         } else if (subtab === 'Advanced') {
             getChallengeDescription();
             getChallengeRewards();
@@ -544,7 +545,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
             getId('endResetsType2').textContent = format(player.inflation.ends[1], { padding: 'exponent' });
             getId('endResetsType3').textContent = format(player.inflation.ends[2], { padding: 'exponent' });
             getQuery('#universesExtraStats > span').textContent = format(player.verses[0].highest, { padding: 'exponent' });
-            getQuery('#trueUniversesLow > span').textContent = player.inflation.ends[1] >= 1 ? format(player.verses[0].lowest[0]) : 'Infinity';
+            getQuery('#trueUniversesLow > span:not(.aprilLightness)').textContent = player.inflation.ends[1] >= 1 ? format(player.verses[0].lowest[0]) : 'Infinity';
 
             const exportReward = player.time.export;
             const claimPer = player.inflation.ends[0] >= 1 ? 1 : 2.5;
@@ -597,28 +598,28 @@ export const numbersUpdate = (ignoreOffline = false) => {
                         if (player.strangeness[4][4] < 2) {
                             const starProd = global.buildingsInfo.producing[4];
                             const restProd = new Overlimit(starProd[1]).allPlus(starProd[3], starProd[4], starProd[5]);
-                            const star0 = new Overlimit(starProd[2]).multiply(calculateEffects.star[0](true) / effectsCache.star[0]).plus(restProd).divide(restProd.plus(starProd[2])).replaceNaN(1).toNumber();
-                            const star1 = calculateEffects.star[1](true) / effectsCache.star[1];
-                            const star2 = calculateEffects.star[2](true) / effectsCache.star[2];
+                            const star0 = new Overlimit(starProd[2]).multiply(calculateEffects.star[0](true) / global.collapseInfo.starEffect[0]).plus(restProd).divide(restProd.plus(starProd[2])).replaceNaN(1).toNumber();
+                            const star1 = calculateEffects.star[1](true) / global.collapseInfo.starEffect[1];
+                            const star2 = calculateEffects.star[2](true) / global.collapseInfo.starEffect[2];
                             getQuery('#star1Stat > span').textContent = format(star0, { padding: true });
-                            getQuery('#star2Stat > span.last').textContent = format(star1, { padding: true });
+                            getQuery('#star2Stat > span').textContent = format(star1, { padding: true });
                             getQuery('#star3Stat > span').textContent = format(star2, { padding: true });
                             mass *= star0 * star1 * star2;
                         }
                         const gamma = calculateEffects.S4Research4(true) / calculateEffects.S4Research4();
                         getQuery('#gammaRayStat > span').textContent = format(gamma, { padding: true });
-                        const quasar = (1 + (calculateEffects.S5Upgrade2(true) - calculateEffects.S5Upgrade2()) / effectsCache.galaxyBase) ** player.buildings[5][3].true;
+                        const quasar = (1 + (calculateEffects.S5Upgrade2(true) - calculateEffects.S5Upgrade2()) / global.mergeInfo.base) ** player.buildings[5][3].true;
                         getQuery('#quasarStat > span').textContent = format(quasar, { padding: true });
                         getId('starTotal').textContent = format(mass * gamma * (quasar ** 2), { padding: true });
                     }
                 } else if (active === 5) {
-                    getQuery('#galaxyBase > span').textContent = format(effectsCache.galaxyBase, { padding: true });
+                    getQuery('#galaxyBase > span').textContent = format(global.mergeInfo.base, { padding: true });
                     const stars = player.buildings[4];
                     buildings[0].total.setValue(stars[1].total).allPlus(stars[2].total, stars[3].total, stars[4].total, stars[5].total);
                     buildings[0].trueTotal.setValue(stars[1].trueTotal).allPlus(stars[2].trueTotal, stars[3].trueTotal, stars[4].trueTotal, stars[5].trueTotal);
                     if (vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && challenge !== 1)) {
                         getQuery('#mergeResets > span').textContent = format(player.merge.resets, { padding: 'exponent' });
-                        getQuery('#mergeResets > span:last-of-type').textContent = format(calculateEffects.mergeMaxResets(), { padding: 'exponent' });
+                        getQuery('#mergeResets > span:last-of-type').textContent = format(calculateEffects.mergeMaxResets(true), { padding: 'exponent' });
                         let base = ((buildings[3].true / Math.max(buildings[1].current.toNumber(), 1) + 1) * (buildings[3].true / Math.max(buildings[2].current.toNumber(), 1) + 1)) ** 0.5 * (buildings[3].true / (global.mergeInfo.galaxies + 1) + 1);
                         getQuery('#mergeBaseStat > span').textContent = format(base, { padding: true });
                         const after = calculateEffects.reward[0](true);
@@ -634,13 +635,13 @@ export const numbersUpdate = (ignoreOffline = false) => {
                 if (player.strangeness[6][3] >= 1) {
                     assignResetInformation.newFluid();
                     const post = calculateEffects.darkFluid(true);
-                    const base = post / effectsCache.fluid;
-                    getQuery('#darkFluidStat > span.last').textContent = format(base, { padding: true });
+                    const base = post / global.inflationInfo.fluidEffect;
+                    getQuery('#darkFluidStat > span:not(.aprilLight)').textContent = format(base, { padding: true });
                     const quint = (calculateEffects.effectiveDarkEnergy(post) / calculateEffects.effectiveDarkEnergy()) ** (player.researchesExtra[6][3] / 40);
                     getQuery('#quintessenceStat > span').textContent = format(quint, { padding: true });
                     getId('nucleationTotal').textContent = format(base * quint, { padding: true });
 
-                    getQuery('#effectiveDarkEnergyStat > span.last').textContent = format(calculateEffects.effectiveDarkEnergy(), { padding: true });
+                    getQuery('#effectiveDarkEnergyStat > span:not(.aprilLight)').textContent = format(calculateEffects.effectiveDarkEnergy(), { padding: true });
                     const energyType = global.dischargeInfo.energyType[6];
                     for (let i = 1; i < energyType.length; i++) {
                         getId(`energyGainStage6Build${i}Cur`).textContent = format(energyType[i] * buildings[i as 1].true, { padding: 'exponent' });
@@ -676,6 +677,7 @@ export const visualUpdate = (ignoreOffline = false) => {
     const vacuum = player.inflation.vacuum;
     const highest = player.progress.main;
 
+    if (player.time.excess < -1_000) { errorNotify(`Negative time detected, game is auto paused for ${format(-player.time.excess / 1000, { type: 'time' })}\nCan reload game to move it into Offline storage instead`, 'Negative time detected'); }
     if (!globalSave.toggles[4]) {
         let anyUnlocked = false;
         for (let i = 0; i < globalSave.resources.length; i++) {
@@ -756,7 +758,6 @@ export const visualUpdate = (ignoreOffline = false) => {
             const ASR = player.ASR[active];
 
             getId('exportMaxed').style.display = !globalSave.developerMode && player.time.export[0] >= 43200_000 ? '' : 'none';
-            getId('gameDisabled').style.display = player.time.excess < 0 ? '' : 'none';
             let anyON = buildingsToggle[1];
             let anyOFF = false;
             for (let i = 1; i < global.buildingsInfo.maxActive[active]; i++) {
@@ -805,13 +806,13 @@ export const visualUpdate = (ignoreOffline = false) => {
                 getId('building2').style.display = upgrades[2] === 1 || buildings[2].trueTotal.moreThan(0) ? '' : 'none';
                 getId('building3').style.display = upgrades[4] === 1 || buildings[3].trueTotal.moreThan(0) ? '' : 'none';
                 getId('building4').style.display = upgrades[8] === 1 || buildings[4].trueTotal.moreThan(0) ? '' : 'none';
-                getId('dustSoftcap').style.display = global.accretionInfo.dustSoft !== 1 ? '' : 'none';
+                getId('dustSoftcap').style.display = global.accretionInfo.softcap !== 1 ? '' : 'none';
                 getId('autoWaitMain').style.display = player.tree[1][8] < 3 ? '' : 'none';
                 if (vacuum) {
                     getId('building5').style.display = upgrades[11] === 1 || buildings[5].trueTotal.moreThan(0) ? '' : 'none';
                     getId('dustCap').style.display = player.researchesExtra[3][5] < 1 ? '' : 'none';
                     getId('submersionBoost').style.display = player.researchesExtra[1][2] >= 2 ? '' : 'none';
-                } else { getId('stageInfo').style.display = global.accretionInfo.dustSoft !== 1 ? '' : 'none'; }
+                } else { getId('stageInfo').style.display = global.accretionInfo.softcap !== 1 ? '' : 'none'; }
                 updateRankInfo();
             } else if (active === 4) {
                 const nova = player.researchesExtra[4][0];
@@ -877,11 +878,11 @@ export const visualUpdate = (ignoreOffline = false) => {
                 getId('mergeScore').style.display = stable && player.researchesExtra[5][0] >= 1 ? '' : 'none';
                 getId('mergeResetsS6').style.display = stable && player.upgrades[5][3] === 1 ? '' : 'none';
                 if (stable) {
-                    const maxResets = calculateEffects.mergeMaxResets();
+                    const maxResets = calculateEffects.mergeMaxResets(true);
                     getId('mergeScore1').style.display = player.researchesExtra[5][1] >= 1 ? '' : 'none';
                     getId('mergeScore2').style.display = player.researchesExtra[5][4] >= 1 ? '' : 'none';
-                    getQuery('#mergeResetsS6 > span').style.color = `var(--${player.merge.resets >= calculateEffects.mergeMaxResets() ? 'green' : 'red'}-text)`;
-                    getId('mergeResetsS6Safe').style.display = maxResets !== calculateEffects.mergeMaxResets(false) ? '' : 'none';
+                    getQuery('#mergeResetsS6 > span').style.color = `var(--${player.merge.resets >= calculateEffects.mergeMaxResets(true) ? 'green' : 'red'}-text)`;
+                    getId('mergeResetsS6Safe').style.display = maxResets !== calculateEffects.mergeMaxResets() ? '' : 'none';
                 }
             }
             if (highest < 17) {
@@ -1120,17 +1121,9 @@ export const visualUpdate = (ignoreOffline = false) => {
                 const universes = player.verses[0].true[vacuum ? 0 : 1];
                 getId('upgrade3').style.display = galaxy ? '' : 'none';
                 getId('upgrade4').style.display = galaxy && (vacuum ? player.accretion.rank >= 7 : player.milestones[5][1] >= 8) ? '' : 'none';
-                getId('upgrade5').style.display = unlocked && universes >= unlockU[4] ? '' : 'none';
-                getId('upgrade6').style.display = unlocked && universes >= unlockU[5] ? '' : 'none';
-                getId('upgrade7').style.display = unlocked && universes >= unlockU[6] ? '' : 'none';
-                getId('research3').style.display = unlocked && universes >= unlockR[2] ? '' : 'none';
-                getId('research4').style.display = unlocked && universes >= unlockR[3] ? '' : 'none';
-                getId('research5').style.display = unlocked && universes >= unlockR[4] ? '' : 'none';
-                getId('researchExtra2').style.display = stable && universes >= unlockE[1] ? '' : 'none';
-                getId('researchExtra3').style.display = stable && universes >= unlockE[2] ? '' : 'none';
-                getId('researchExtra4').style.display = stable && universes >= unlockE[3] ? '' : 'none';
-                getId('researchExtra5').style.display = stable && universes >= unlockE[4] ? '' : 'none';
-                getId('researchExtra6').style.display = stable && universes >= unlockE[5] ? '' : 'none';
+                for (let i = 4; i <= 7; i++) { getId(`upgrade${i + 1}`).style.display = unlocked && universes >= unlockU[i] ? '' : 'none'; }
+                for (let i = 2; i <= 4; i++) { getId(`research${i + 1}`).style.display = unlocked && universes >= unlockR[i] ? '' : 'none'; }
+                for (let i = 1; i <= 5; i++) { getId(`researchExtra${i + 1}`).style.display = stable && universes >= unlockE[i] ? '' : 'none'; }
                 if (!vacuum) {
                     const nebula = player.milestones[2][0] >= 7;
                     const cluster = player.milestones[3][0] >= 7;
@@ -1175,12 +1168,9 @@ export const visualUpdate = (ignoreOffline = false) => {
             for (let i = 11; i <= 26; i++) { getId(`element${i}`).style.display = neutron ? '' : 'none'; }
             if (!neutron) {
                 columns = 8;
-            } else {
-                const show = player.progress.element[vacuum ? 0 : 1];
-                if (show < 23) { //26 - showAhead
-                    for (let i = 26; i > Math.max(show + 3, 10); i--) { getId(`element${i}`).style.display = 'none'; }
-                    columns = Math.max(show - 9, 8); //min + show + showAhead - 20
-                }
+            } else if (player.progress.element < 23) { //26 - showAhead
+                for (let i = 26; i > Math.max(player.progress.element + 3, 10); i--) { getId(`element${i}`).style.display = 'none'; }
+                columns = Math.max(player.progress.element - 9, 8); //min + show + showAhead - 20
             }
             getId('element27').style.display = upgrades[3] === 1 ? '' : 'none';
             getId('element28').style.display = upgrades[3] === 1 ? '' : 'none';
@@ -1227,7 +1217,7 @@ export const visualUpdate = (ignoreOffline = false) => {
                 getId('strange10Stage4').style.display = voidProgress[4] >= 5 ? '' : 'none';
                 getId('strange1Stage5').style.display = bound ? '' : 'none';
                 getId('strange2Stage5').style.display = bound ? '' : 'none';
-                getId('strange5Stage5').style.display = (universes >= 5 ? show3 : voidProgress[4] >= 1) && bound ? '' : 'none';
+                getId('strange5Stage5').style.display = (voidProgress[5] >= 2 || (universes >= 5 ? show3 : voidProgress[4] >= 1)) && bound ? '' : 'none';
                 getId('strange6Stage5').style.display = show1 && bound ? '' : 'none';
                 getId('strange8Stage5').style.display = bound ? '' : 'none';
                 getId('strange9Stage5').style.display = voidProgress[3] >= 5 ? '' : 'none';
@@ -1483,7 +1473,7 @@ export const visualUpdate = (ignoreOffline = false) => {
                 getId('galaxyBase').style.display = player.researchesExtra[5][0] >= 1 ? '' : 'none';
                 getId('mergeBoost').style.display = stable && player.upgrades[5][3] === 1 ? '' : 'none';
                 if (stable) {
-                    getQuery('#mergeResets > span').style.color = `var(--${player.merge.resets >= calculateEffects.mergeMaxResets() ? 'green' : 'red'}-text)`;
+                    getQuery('#mergeResets > span').style.color = `var(--${player.merge.resets >= calculateEffects.mergeMaxResets(true) ? 'green' : 'red'}-text)`;
                     getId('merge1Stat').style.display = player.researchesExtra[5][1] >= 1 ? '' : 'none';
                     getId('merge2Stat').style.display = player.researchesExtra[5][4] >= 1 ? '' : 'none';
                 }
@@ -1770,7 +1760,7 @@ export const getUpgradeDescription = (type: 'upgrades' | 'researches' | 'researc
         const pointer = global.elementsInfo;
 
         getId('elementsName').textContent = `${pointer.name[index]}.`;
-        getId('elementsEffect').textContent = player.elements[index] > 0 || (player.progress.element[player.inflation.vacuum ? 0 : 1] >= index && index !== 0) ? pointer.effectText[index]() : 'Effect is not yet known.';
+        getId('elementsEffect').textContent = player.elements[index] > 0 || (player.progress.element >= index && index !== 0) ? pointer.effectText[index]() : 'Effect is not yet known.';
         getId('elementsCost').textContent = player.elements[index] >= 1 ? 'Maxed.' :
             player.elements[index] > 0 ? 'Awaiting Collapse.' :
             index === 0 ? 'Unknown.' : `${format(pointer.cost[index])} Stardust.${globalSave.MDSettings[0] ? ' (Hold to create)' : ''}`;
@@ -1958,7 +1948,7 @@ export const getChallengeRewards = () => {
                 failText = 'Too many Universes';
             }
 
-            text += `<div><p><span class="${unlocked ? 'greenText' : 'redText'}">→ </span>Complete with ${format(i)} self-made Universes${failText !== undefined ? ` <span class="redText">(${failText})</span>` : !unlocked && globalSave.SRSettings[0] ? ' (Not completed)' : ''}</p>
+            text += `<div><p><span class="${unlocked ? 'greenText' : 'redText'}">→ </span>Complete with ${format(i)} self-made Universes${i === 0 ? ' (WIP)' : ''}${failText !== undefined ? ` <span class="redText">(${failText})</span>` : !unlocked && globalSave.SRSettings[0] ? ' (Not completed)' : ''}</p>
             <p><span class="${unlocked ? 'greenText' : 'redText'}">Reward: </span>${unlocked ? info.rewardText[i] : 'Effect is not yet known'}</p></div>`;
         }
     }
@@ -2245,36 +2235,21 @@ export const format = (input: number | Overlimit, settings = {} as { type?: 'num
 };
 
 export const stageUpdate = (changed = true, ignoreOffline = false) => {
-    const { stageInfo, buildingsInfo } = global;
-    const { active, current } = player.stage;
-    const highest = player.progress.main;
-    const activeAll = stageInfo.activeAll;
-    const vacuum = player.inflation.vacuum;
-    const challenge = player.challenges.active;
-
-    activeAll.length = 0;
-    if (vacuum) {
-        activeAll.push(1);
-        if (player.researchesExtra[1][2] >= 2) { activeAll.push(2); }
-        if (current >= 2) { activeAll.push(3); } //player.researchesExtra[1][2] >= 1
-        if (current >= 4) { activeAll.push(4); } //player.accretion.rank >= 6
-        if (current >= 5 && player.strangeness[5][3] >= 1) { activeAll.push(5); } //player.elements[26] >= 1
-    } else {
-        if (current === 1 || (challenge !== 1 && player.milestones[1][1] >= 6)) { stageInfo.activeAll.push(1); }
-        if (current === 2 || (challenge !== 1 && player.milestones[2][1] >= 7)) { stageInfo.activeAll.push(2); }
-        if (current === 3 || (challenge !== 1 && player.milestones[3][1] >= 7)) { stageInfo.activeAll.push(3); }
-        if (current >= 4) { activeAll.push(4); }
-        if (current >= 5) { activeAll.push(5); } //player.elements[26] >= 1
-    }
-    if (highest >= 18) { activeAll.push(6); } //current >= 6
+    assignResetInformation.activeStages();
     if (global.offline.active && !ignoreOffline) {
         if (!global.offline.stage[1]) { global.offline.stage[1] = changed; }
         return;
     }
+    const { stageInfo, buildingsInfo } = global;
+    const { active, current } = player.stage;
+    const highest = player.progress.main;
+    const vacuum = player.inflation.vacuum;
+    const challenge = player.challenges.active;
 
     for (let s = 1; s <= 6; s++) {
+        for (const element of getClass(`stage${s}Include`)) { element.style.display = stageInfo.activeAll.includes(s) ? '' : 'none'; }
+        if (!changed) { continue; }
         for (const element of getClass(`stage${s}Only`)) { element.style.display = active === s ? '' : 'none'; }
-        for (const element of getClass(`stage${s}Include`)) { element.style.display = activeAll.includes(s) ? '' : 'none'; }
     }
 
     const stageWord = getId('stageWord');
@@ -2290,7 +2265,7 @@ export const stageUpdate = (changed = true, ignoreOffline = false) => {
 
     if (highest < 25) {
         if (highest < 17) { getId('globalStatsButton').style.display = vacuum && current >= 2 ? '' : 'none'; }
-        if (highest < 18) { getId('stageSelect').style.display = activeAll.length > 1 ? '' : 'none'; }
+        if (highest < 18) { getId('stageSelect').style.display = stageInfo.activeAll.length > 1 ? '' : 'none'; }
         if (active === 6) { getId('verse1').style.display = 'none'; }
     }
     if (!vacuum) {

@@ -244,21 +244,36 @@ export const detectHotkey = (check: KeyboardEvent) => {
     let prefix = check.ctrlKey ? 'Ctrl ' : '';
     if (check.shiftKey) { prefix += 'Shift '; }
     if (check.altKey) { prefix += 'Alt '; }
-    const functionTest = basicFunctions[hotkeys.active[prefix + (number ?
+    const functionTest = basicFunctions[hotkeys.active[`${prefix}${number ?
         code.replace('Digit', '').replace('Numpad', 'Num ') : globalSave.toggles[0] ?
             (key.length === 1 ? key.toUpperCase() : key.replaceAll(/([A-Z]+)/g, ' $1').trimStart()) :
-            (key.length === 1 ? code.replace('Key', '') : code.replaceAll(/([A-Z]+)/g, ' $1').trimStart()))
+            (key.length === 1 ? code.replace('Key', '') : code.replaceAll(/([A-Z]+)/g, ' $1').trimStart())}`
     ] as hotkeysList];
     if (functionTest !== undefined) {
         functionTest();
         check.preventDefault();
     } else if (number) {
-        const functionTest = numberFunctions[hotkeys.active[prefix + (code.includes('Numpad') ? 'Numpad' : 'Numbers')] as numbersList];
+        if (globalSave.toggles[11]) {
+            const functionRetest = basicFunctions[hotkeys.active[`${prefix}${code.replace('Digit', 'Num ').replace('Numpad', '')}`] as hotkeysList];
+            if (functionRetest !== undefined) {
+                functionRetest();
+                check.preventDefault();
+                return;
+            }
+        }
+        const test = Number(code.replace('Digit', '').replace('Numpad', ''));
+        if (isNaN(test)) { return; }
+
+        const functionTest = numberFunctions[hotkeys.active[`${prefix}${code.includes('Numpad') ? 'Numpad' : 'Numbers'}`] as numbersList];
         if (functionTest !== undefined) {
-            const test = Number(code.replace('Digit', '').replace('Numpad', ''));
-            if (isNaN(test)) { return; }
             functionTest(test);
             check.preventDefault();
+        } else if (globalSave.toggles[11]) {
+            const functionRetest = numberFunctions[hotkeys.active[`${prefix}${code.includes('Numpad') ? 'Numbers' : 'Numpad'}`] as numbersList];
+            if (functionRetest !== undefined) {
+                functionRetest(test);
+                check.preventDefault();
+            }
         }
     }
 };
@@ -347,7 +362,7 @@ const changeTab = (direction: 'left' | 'right') => {
             } else { index++; }
         } while (!checkTab(tabs[index]));
     }
-    switchTab(tabs[index]);
+    switchTab(tabs[index], null, true);
 };
 
 /** Through a hotkey */
@@ -370,7 +385,7 @@ export const changeSubtab = (direction: 'down' | 'up') => {
             } else { index++; }
         } while (!checkTab(tab, subtabs[index]));
     }
-    switchTab(tab, subtabs[index]);
+    switchTab(tab, subtabs[index], true);
 };
 
 const changeStage = (direction: 'left' | 'right') => {
