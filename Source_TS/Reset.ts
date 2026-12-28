@@ -284,13 +284,11 @@ export const resetVacuum = (level = 0) => {
             buildings[i].current.setValue(zero);
             buildings[i].created = false;
         }
-        if (s === 6 || player.challenges.stability < s + 4 || player.challenges.active === 1) {
+        if (player.challenges.stability < s + 4 || s === 6 || player.challenges.active === 1) {
             player.milestones[s] = cloneArray(playerStart.milestones[s]);
-        } else {
+        } else if (!vacuum) {
             player.milestones[s][2] = 0;
-            if (!vacuum) {
-                for (let i = 0; i < 2; i++) { startStrange[0] += Math.min(player.milestones[s][i], global.milestonesInfo[s].scaling[i].length); }
-            }
+            for (let i = 0; i < 2; i++) { startStrange[0] += Math.min(player.milestones[s][i], global.milestonesInfo[s].scaling[i].length); }
         }
         global.milestonesInfo[s].recent = cloneArray(player.milestones[s]);
         player.upgrades[s] = cloneArray(playerStart.upgrades[s]);

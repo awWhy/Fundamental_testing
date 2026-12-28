@@ -1056,8 +1056,6 @@ export const enableLightness = (firstLoad = false) => {
     specialHTML.globalResources.dark_matter.info[0] = specialHTML.footerStatsHTML[6][0][0];
     specialHTML.globalResources.dark_matter.info[2] = `${active ? 'L' : 'D'}. Matter`;
     specialHTML.globalResources.dark_energy.info[2] = `${active ? 'L' : 'D'}. Energy`;
-    global.milestonesInfo[6].name[0] = `${Light}est flow`;
-    getQuery('#milestonesStage6Main span').textContent = global.milestonesInfo[6].name[0];
     (getQuery('#nucleationToggleReset img') as HTMLImageElement).src = `Used_art/${folder}Nucleation%20toggle.png`;
     getQuery('#building0S6Stats > h4').textContent = nameS6[0];
 

@@ -437,8 +437,8 @@ export interface globalType {
         stageBoost: number[]
         /** [Producing, Improving] */
         strangeletsInfo: [number, number]
-        strange0Gain: number
-        strange1Gain: number
+        /** Interstellar/Abyss only */
+        strangeGain: number[]
     }
     upgradesInfo: [upgrade, upgrageAlt, ...upgrade[]]
     researchesInfo: [research, researchAlt, ...research[]]
@@ -493,9 +493,10 @@ export interface globalType {
         need: Overlimit[]
         /** In the false Vacuum used as time */
         reward: number[]
-        /** False Vacuum only, requirements for every tier. For newer Milestones its [startRequirement, scaling] */
+        /** False Vacuum only, requirements for every tier */
         scaling: number[][]
         recent: number[]
+        /** Ignored in false Vacuum */
         maxActive: number
     }>
     challengesInfo: [challengeBase & {

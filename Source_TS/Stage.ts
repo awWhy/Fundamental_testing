@@ -272,6 +272,7 @@ export const calculateEffects: calculateEffectsType = {
     },
     rankCost: () => {
         const rank = player.accretion.rank;
+        if (!player.inflation.vacuum && rank >= 5) { return new Overlimit(1e100); }
         if (rank < 7) { return global.accretionInfo.rankCost[rank]; }
         const requirement = new Overlimit(1e24).power(rank - 6).multiply(global.accretionInfo.rankCost[6]);
         if (player.strangeness[3][7] >= 2) { requirement.divide(global.strangeInfo.stageBoost[3]); }
@@ -514,9 +515,17 @@ export const calculateEffects: calculateEffectsType = {
     },
     strangeGain: (interstellar, quarks = true) => {
         const vacuum = player.inflation.vacuum;
-        let base = vacuum ?
-            (!quarks ? 0 : player.strangeness[5][3] >= 1 ? 5 : 4) :
-            (player.milestones[1][0] >= 6 ? 2 : 1);
+        let base: number;
+        if (vacuum) {
+            base = !quarks ? 0 : player.strangeness[5][3] >= 1 ? 5 : 4;
+        } else {
+            base = player.milestones[1][0] >= 6 ? 2 : 1;
+            for (let s = 1; s <= 3; s++) {
+                const level = Math.floor(player.milestones[s][2] / 2);
+                base += (1 + level) * level / 2;
+            }
+            //if (player.strangeness[5][8] >= 1) { base += player.stage.resets; }
+        }
         if (interstellar) { base = (base + effectsCache.element26) * effectsCache.strangeMiltipliers; }
         if (quarks) {
             base *= (1.4 ** player.strangeness[5][2]) * (calculateEffects.T0Inflation2() ** player.tree[0][2]) * (1.2 ** player.tree[1][1]);
@@ -526,7 +535,6 @@ export const calculateEffects: calculateEffectsType = {
                 if (!interstellar) { base /= 2 ** completions * 4; }
             }
         } else {
-            if (!vacuum && player.strangeness[6][4] >= 1) { base += player.stage.resets; }
             base *= (1.4 ** player.strangeness[6][1]) * (calculateEffects.T0Inflation2() ** player.tree[0][6]) * (1.4 ** player.tree[1][2]);
         }
         return base * global.strangeInfo.strangeletsInfo[1] * effectsCache.T0Inflation3;
@@ -745,12 +753,11 @@ export const assignBuildingsProduction = {
         if (upgradesS3[9] === 1) { multiplier *= 2; }
         if (upgradesS3[10] === 1) { multiplier *= 8 * 2 ** researchesS3[8]; }
         if (player.strangeness[3][3] >= 1) { multiplier *= effectsCache.S3Strange3; }
-        if (player.challenges.active === 0) {
-            global.accretionInfo.softcap = player.accretion.rank >= 5 ? 0.8 : 0.9;
-        } else if (player.accretion.rank >= 5) {
-            global.accretionInfo.softcap = vacuum || multiplier > 1 ? 0.9 : 1.1;
-        } else { global.accretionInfo.softcap = 1; }
-        const producing = (noHardcap ? new Overlimit(multiplier) : global.buildingsInfo.producing[3][1].setValue(multiplier)).multiply(player.buildings[3][1].current).power(global.accretionInfo.softcap);
+        const producing = (noHardcap ? new Overlimit(multiplier) : global.buildingsInfo.producing[3][1].setValue(multiplier)).multiply(player.buildings[3][1].current);
+        global.accretionInfo.softcap = player.challenges.active === 0 ? (player.accretion.rank >= 5 ? 0.8 : 0.9) :
+            vacuum ? (player.accretion.rank >= 5 ? 0.9 : 1) :
+            (player.accretion.rank < 5 ? 1 : (producing.moreThan(1) ? 0.9 : 1.1) ** (player.accretion.rank - 4));
+        producing.power(global.accretionInfo.softcap);
         if (vacuum) {
             if (player.researchesExtra[3][5] >= 2) {
                 producing.multiply(calculateEffects.dustDelay());
@@ -986,7 +993,7 @@ export const assignResetInformation = {
         return (global.vaporizationInfo.get = Math.min(player.vaporization.clouds ** (1 / softcap) + player.buildings[2][1][player.researchesExtra[2][0] >= 1 || (player.inflation.vacuum && player.tree[1][5] >= 2) ? 'reset' : 'current'].toNumber() / calculateEffects.S2Upgrade2(), 1e308) ** softcap - player.vaporization.clouds);
     },
     maxRank: () => {
-        global.accretionInfo.maxRank = player.inflation.vacuum ? (player.strangeness[3][9] >= 2 ? 1e15 : player.strangeness[3][9] >= 1 ? 7 : 6) : (player.progress.main >= 6 ? 5 : 4);
+        global.accretionInfo.maxRank = player.inflation.vacuum ? (player.strangeness[3][9] >= 2 ? 1e15 : player.strangeness[3][9] >= 1 ? 7 : 6) : (player.strangeness[3][9] >= 1 ? 1e15 : player.progress.main >= 6 ? 5 : 4);
     },
     solarHardcap: () => {
         effectsCache.S3SolarDelay = calculateEffects.massGain();
@@ -1101,8 +1108,8 @@ export const assignResetInformation = {
         effectsCache.strangeMiltipliers = multiplier;
 
         effectsCache.element26 = calculateEffects.element26();
-        global.strangeInfo.strange0Gain = player.progress.main >= 11 ? calculateEffects.strangeGain(true) : 1;
-        global.strangeInfo.strange1Gain = player.strangeness[5][8] >= 1 && player.inflation.vacuum ? calculateEffects.strangeGain(true, false) : 0;
+        global.strangeInfo.strangeGain[0] = player.progress.main >= 11 ? calculateEffects.strangeGain(true) : 1;
+        if (player.inflation.vacuum) { global.strangeInfo.strangeGain[1] = player.strangeness[5][8] >= 1 ? calculateEffects.strangeGain(true, false) : 0; }
     }
 };
 
@@ -1430,7 +1437,7 @@ const gainBuildings = (get: number, stageIndex: number, time: number) => {
 };
 const gainStrange = (get: 0 | 1, time: number) => {
     const strange = player.strange[get];
-    const add = global.strangeInfo.strangeletsInfo[0] * (global.strangeInfo[`strange${get}Gain`] / player.time.stage) * time;
+    const add = global.strangeInfo.strangeletsInfo[0] * (global.strangeInfo.strangeGain[get] / player.time.stage) * time;
     if (add === 0) { return; }
     if (!isFinite(add)) {
         errorNotify(`Error encountered, couldn't gain ${add} of ${global.strangeInfo.name[get]}`);
@@ -1846,17 +1853,19 @@ export const buyStrangeness = (upgrade: number, stageIndex: number, type: 'stran
             }
         } else if (stageIndex === 6) {
             if (upgrade === 2) {
-                assignMaxLevel(0, 1, 'strangeness', true);
-                assignMaxLevel(1, 1, 'strangeness', true);
                 assignMaxLevel(3, 1, 'strangeness', true);
-                assignMaxLevel(0, 2, 'strangeness', true);
                 assignMaxLevel(1, 2, 'strangeness', true);
-                assignMaxLevel(7, 2, 'strangeness', true);
                 assignMaxLevel(0, 3, 'strangeness', true);
-                assignMaxLevel(1, 3, 'strangeness', true);
                 assignMaxLevel(0, 4, 'strangeness', true);
-                assignMaxLevel(1, 4, 'strangeness', true);
-                assignMaxLevel(0, 5, 'strangeness', true);
+                if (player.inflation.vacuum) {
+                    assignMaxLevel(0, 1, 'strangeness', true);
+                    assignMaxLevel(1, 1, 'strangeness', true);
+                    assignMaxLevel(0, 2, 'strangeness', true);
+                    assignMaxLevel(7, 2, 'strangeness', true);
+                    assignMaxLevel(1, 3, 'strangeness', true);
+                    assignMaxLevel(1, 4, 'strangeness', true);
+                    assignMaxLevel(0, 5, 'strangeness', true);
+                } else { assignMaxLevel(2, 5, 'strangeness', true); }
             } else if (upgrade === 3) {
                 assignMaxLevel(0, 6, 'ASR');
                 resetDarkness(player.challenges.active !== null && global.challengesInfo[player.challenges.active].resetType === 'stage');
@@ -1867,7 +1876,7 @@ export const buyStrangeness = (upgrade: number, stageIndex: number, type: 'stran
             assignBuildingsProduction.strange1();
         } else if (player.verses[0].current < 13) { assignBuildingsProduction.strange0(); }
         if (!auto) {
-            global.automatization.autoS = [];
+            if (costIndex === 0) { global.automatization.autoS = []; }
             if (globalSave.SRSettings[0]) { getId('SRMain').textContent = `Level increased ${strangeness[upgrade] >= pointer.max[upgrade] ? 'and maxed at' : 'to'} ${format(strangeness[upgrade])} for the '${pointer.name[upgrade]}' ${global.stageInfo.word[stageIndex]} Strangeness`; }
         }
     } else if (type === 'inflation') {
@@ -2150,11 +2159,14 @@ export const assignMaxLevel = (research: number, stageIndex: number, type: 'rese
     } else if (type === 'strangeness') {
         if (stageIndex === 1) {
             if (research === 0) {
-                max = 6 + player.strangeness[6][2];
-                if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
+                max = 6;
+                if (player.inflation.vacuum) { max += player.strangeness[6][2] + Math.min(player.challenges.void[3], 4); }
             } else if (research === 1) {
-                max = 4 + player.strangeness[6][2] * 2;
-                if (player.inflation.vacuum && player.tree[1][5] >= 3) { max += Math.min(player.challenges.void[3], 4); }
+                max = 4;
+                if (player.inflation.vacuum) {
+                    max += player.strangeness[6][2] * 2;
+                    if (player.tree[1][5] >= 3) { max += Math.min(player.challenges.void[3], 4); }
+                }
             } else if (research === 3) {
                 max = 2 + player.strangeness[6][2];
                 if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
@@ -2165,11 +2177,16 @@ export const assignMaxLevel = (research: number, stageIndex: number, type: 'rese
             }
         } else if (stageIndex === 2) {
             if (research === 0) {
-                max = 4 + player.strangeness[6][2];
-                if (player.inflation.vacuum && player.tree[1][5] >= 3) { max += Math.min(player.challenges.void[3], 4); }
+                max = 4;
+                if (player.inflation.vacuum) {
+                    max += player.strangeness[6][2];
+                    if (player.tree[1][5] >= 3) { max += Math.min(player.challenges.void[3], 4); }
+                }
             } else if (research === 1) {
-                max = 8 + player.strangeness[6][2] * 2;
-                if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
+                max = 8;
+                if (player.inflation.vacuum) {
+                    max += (player.strangeness[6][2] * 2) + Math.min(player.challenges.void[3], 4);
+                } else { max += player.strangeness[6][2]; }
             } else if (research === 3) {
                 max = 2;
                 if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
@@ -2178,15 +2195,18 @@ export const assignMaxLevel = (research: number, stageIndex: number, type: 'rese
             } else if (research === 6) {
                 max = player.inflation.vacuum && player.challenges.void[5] >= 2 ? 2 : 1;
             } else if (research === 7) {
-                max = 6 + player.strangeness[6][2];
+                max = 6;
+                if (player.inflation.vacuum) { max += player.strangeness[6][2]; }
             }
         } else if (stageIndex === 3) {
             if (research === 0) {
-                max = 8 + player.strangeness[6][2] * 2;
-                if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
+                max = 8;
+                if (player.inflation.vacuum) {
+                    max += (player.strangeness[6][2] * 2) + Math.min(player.challenges.void[3], 4);
+                } else { max += player.strangeness[6][2]; }
             } else if (research === 1) {
-                max = 4 + player.strangeness[6][2];
-                if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
+                max = 4;
+                if (player.inflation.vacuum) { max += player.strangeness[6][2] + Math.min(player.challenges.void[3], 4); }
             } else if (research === 4) {
                 max = player.inflation.vacuum && player.challenges.void[4] >= 1 ? 2 : 1;
             } else if (research === 7) {
@@ -2196,11 +2216,13 @@ export const assignMaxLevel = (research: number, stageIndex: number, type: 'rese
             }
         } else if (stageIndex === 4) {
             if (research === 0) {
-                max = 8 + player.strangeness[6][2] * 2;
-                if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
+                max = 8;
+                if (player.inflation.vacuum) {
+                    max += (player.strangeness[6][2] * 2) + Math.min(player.challenges.void[3], 4);
+                } else { max += player.strangeness[6][2]; }
             } else if (research === 1) {
-                max = 4 + player.strangeness[6][2];
-                if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
+                max = 4;
+                if (player.inflation.vacuum) { max += player.strangeness[6][2] + Math.min(player.challenges.void[3], 4); }
             } else if (research === 3) {
                 max = player.inflation.vacuum && player.tree[1][7] >= 3 ? 4 : 2;
             } else if (research === 4) {
@@ -2218,10 +2240,13 @@ export const assignMaxLevel = (research: number, stageIndex: number, type: 'rese
             }
         } else if (stageIndex === 5) {
             if (research === 0) {
-                max = 8 + player.strangeness[6][2] * 2;
+                max = 8;
+                if (player.inflation.vacuum) { max += player.strangeness[6][2] * 2; }
             } else if (research === 2) {
                 max = 2;
-                if (player.inflation.vacuum) { max += Math.min(player.challenges.void[3], 4); }
+                if (player.inflation.vacuum) {
+                    max += Math.min(player.challenges.void[3], 4);
+                } else { max += player.strangeness[6][2]; }
             } else if (research === 4) {
                 max = player.inflation.vacuum && player.challenges.void[5] >= 3 ? 2 : 1;
             } else if (research === 6) {
@@ -2375,9 +2400,10 @@ const autoElements = () => {
 
 const autoStrangenessAdd = (which: number, stageIndex: number) => {
     const auto = global.automatization.autoS;
-    const pointer = global.strangenessInfo;
     const length = auto.length;
-    if (pointer[stageIndex].max[which] <= player.strangeness[stageIndex][which] || length === 0) { return; }
+    if (length === 0) { return; }
+    const pointer = global.strangenessInfo;
+    if (pointer[stageIndex].max[which] <= player.strangeness[stageIndex][which] || (stageIndex === 6 && !player.inflation.vacuum && which !== 3)) { return; }
     if (auto[0][0] === -1) {
         auto[0] = [which, stageIndex];
         return;
@@ -2425,7 +2451,7 @@ const autoStrangeness = () => {
     if (auto.length === 0) {
         for (let s = 1; s < pointer.length; s++) {
             for (let i = 0; i < pointer[s].maxActive; i++) {
-                if (level[s][i] < pointer[s].max[i]) { auto.push([i, s]); }
+                if (level[s][i] < pointer[s].max[i] && (s !== 6 || player.inflation.vacuum || i === 3)) { auto.push([i, s]); }
             }
         }
 
@@ -2553,7 +2579,7 @@ export const stageResetCheck = (stageIndex: number, peak = false, quarks = null 
         assignResetInformation.quarksGain();
         if (peak) {
             const peak = player.stage.peak;
-            const peakCheck = global.strangeInfo.strange0Gain / player.time.stage;
+            const peakCheck = global.strangeInfo.strangeGain[0] / player.time.stage;
             if (peak[0] < peakCheck) {
                 peak[0] = peakCheck;
                 if (peak[1] !== 0) {
@@ -2570,7 +2596,7 @@ export const stageResetCheck = (stageIndex: number, peak = false, quarks = null 
             if (!player.toggles.auto[0] || player.strangeness[5][6] < (player.inflation.vacuum ? 1 : 2) || player.challenges.active !== null ||
                 (player.toggles.normal[4] && player.toggles.auto[9] && player.upgrades[5][3] === 1 && player.strangeness[5][9] >= 1 && player.merge.input[0] <= 0 && (player.inflation.vacuum || (player.tree[1][9] >= 1 && player.tree[0][4] >= 1)) && player.merge.resets < calculateEffects.mergeMaxResets(true))) { return false; }
             const which = stageResetType();
-            if (player.stage.input[which] <= 0 || player.stage.input[which] > (which === 3 ? player.time.stage - player.stage.peak[1] : which === 2 ? player.time.stage : global.strangeInfo.strange0Gain)) { return false; }
+            if (player.stage.input[which] <= 0 || player.stage.input[which] > (which === 3 ? player.time.stage - player.stage.peak[1] : which === 2 ? player.time.stage : global.strangeInfo.strangeGain[0])) { return false; }
             stageResetReward(stageIndex);
             return true;
         }
@@ -2578,20 +2604,24 @@ export const stageResetCheck = (stageIndex: number, peak = false, quarks = null 
     } else if (player.inflation.vacuum) { return false; }
     if (stageIndex === 6) {
         if (player.tree[0][4] < 1 || player.darkness.energy < 1000) { return false; }
+        global.strangeInfo.strangeGain[1] = calculateEffects.strangeGain(false, false);
+        if (quarks !== null) {
+            if (!player.toggles.auto[0] || player.strangeness[5][6] < 1 || player.challenges.active === 1) { return false; }
+            stageResetReward(stageIndex);
+        }
+        return true;
     } else if (stageIndex === 3) {
-        if (player.buildings[3][0].current.lessThan(2.45576045e31)) { return false; }
+        if (player.accretion.rank < 6 && player.buildings[3][0].current.lessThan(2.45576045e31)) { return false; }
     } else if (stageIndex === 2) {
         if (player.buildings[2][1].current.lessThan(1.19444e29)) { return false; }
     } else if (stageIndex === 1) {
         if (player.buildings[1][3].current.lessThan(1.67133125e21)) { return false; }
     } else { return false; }
 
-    if (peak && player.stage.peak[1] === 0 && stageIndex === Math.min(player.stage.current, 5)) { player.stage.peak[1] = player.time.stage; }
+    if (peak && player.stage.peak[1] === 0 && stageIndex === player.stage.current) { player.stage.peak[1] = player.time.stage; }
     if (quarks !== null) { //Just checks if auto
         if (!player.toggles.auto[0] || player.strangeness[5][6] < 1) { return false; }
-        if (stageIndex === 6) {
-            if (player.challenges.active === 1) { return false; }
-        } else if (player.toggles.normal[2]) {
+        if (player.toggles.normal[2]) {
             if (player.strangeness[6][4] >= 1 && player.tree[0][4] >= 1) { return false; }
             for (let i = 0; i < 2; i++) {
                 if (player.milestones[stageIndex][i] < global.milestonesInfo[stageIndex].scaling[i].length && (player.tree[0][4] >= 1 || global.milestonesInfo[stageIndex].reward[i] >= player.time.stage)) { return false; }
@@ -2680,7 +2710,7 @@ const stageResetReward = (stageIndex: number) => {
         const conversion = (1 + player.tree[0][5]) * player.tree[0][5] / 50;
         const index = player.inflation.vacuum ? 0 : 1;
         if (stageIndex === 6) {
-            const strangelets = calculateEffects.strangeGain(false, false);
+            const strangelets = global.strangeInfo.strangeGain[1];
             player.strange[1].current += strangelets;
             player.strange[1].vacuum += strangelets;
             player.strange[1].total[index] += strangelets;
@@ -2689,8 +2719,8 @@ const stageResetReward = (stageIndex: number) => {
                 exportReward[2] = Math.max(exportReward[2], strangelets) + strangelets * conversion;
             } else if (challenge === 1) { assignBuildingsProduction.strange0(false); }
         } else {
-            const quarks = stageIndex >= 4 ? global.strangeInfo.strange0Gain : calculateEffects.strangeGain(false);
-            const strangelets = stageIndex >= 4 ? global.strangeInfo.strange1Gain : 0;
+            const quarks = stageIndex >= 4 ? global.strangeInfo.strangeGain[0] : calculateEffects.strangeGain(false);
+            const strangelets = player.inflation.vacuum ? global.strangeInfo.strangeGain[1] : 0;
             player.strange[0].current += quarks;
             player.strange[0].vacuum += quarks;
             player.strange[0].total[index] += quarks;
@@ -2819,6 +2849,7 @@ const dischargeResetCheck = (goals = false): boolean => {
                 const increase = Math.floor(logAny(info.energyTrue / info.next, info.scaling)) + 1;
                 player.discharge.current += increase;
                 info.total = calculateEffects.effectiveGoals();
+                awardMilestone(2, 1);
                 awardVoidReward(1);
             }
         } else if (level < 1 && (player.researchesAuto[2] < 1 || (!player.inflation.vacuum && player.stage.current !== 1))) { return false; }
@@ -2853,6 +2884,7 @@ const dischargeReset = () => {
         player.discharge.energy -= Math.ceil(global.dischargeInfo.next);
         player.discharge.current++;
     }
+    awardMilestone(2, 1);
     awardVoidReward(1);
     reset('discharge', player.challenges.active === 0 ? (player.tree[1][5] >= 4 ? [1, 3, 4, 5] : [1, 2, 3, 4, 5]) : [1]);
 };
@@ -2922,6 +2954,7 @@ const vaporizationReset = (autoClouds = null as number | null) => {
         vaporization.clouds += global.vaporizationInfo.get;
         reset('vaporization', player.challenges.active === 0 && player.tree[1][5] < 4 ? [1, 2, 3, 4, 5] : player.inflation.vacuum ? [1, 2] : [2]);
     }
+    awardMilestone(2, 2);
     awardVoidReward(2);
 };
 
@@ -2967,6 +3000,7 @@ export const rankResetUser = async() => {
 
 const rankReset = (noReset = false) => {
     player.accretion.rank++;
+    awardMilestone(2, 3);
     awardVoidReward(3);
     if (!noReset) {
         const resetThese = [3];
@@ -3282,12 +3316,7 @@ const nucleationReset = () => {
 export const assignMilestoneInformation = (index: number, stageIndex: number) => {
     const pointer = global.milestonesInfo[stageIndex];
     const level = player.milestones[stageIndex][index];
-    if (stageIndex === 6 || index === 2) {
-        if (stageIndex === 2 || stageIndex === 6) {
-            pointer.need[index].setValue(pointer.scaling[index][0] * pointer.scaling[index][1] ** level);
-        } else { pointer.need[index].setValue(pointer.scaling[index][0] + pointer.scaling[index][1] * level); }
-        pointer.reward[index] = player.challenges.active === 1 && player.tree[0][4] >= 1 ? 600 : 0;
-    } else if (player.inflation.vacuum) {
+    if (player.inflation.vacuum) {
         if (stageIndex === 1) {
             if (index === 0) {
                 pointer.need[0].setValue(1e24).power(level).multiply(1e24);
@@ -3333,20 +3362,22 @@ export const assignMilestoneInformation = (index: number, stageIndex: number) =>
     } else {
         let time = 0;
         if (player.challenges.active !== 1) {
-            const percentage = level / (pointer.scaling[index].length - 1);
-            if (stageIndex === 1) {
-                time = 14400 / (percentage * (index === 1 ? 11 : 3) + 1) ** percentage;
-            } else if (stageIndex === 2) {
-                time = 28800 / (percentage * (index === 1 ? 23 : 7) + 1) ** percentage;
-            } else if (stageIndex === 3) {
-                time = 43200 / (percentage * (index === 1 ? 35 : 11) + 1) ** percentage;
-            } else if (stageIndex === 4) {
-                time = 57600 / (percentage * (index === 1 ? 47 : 15) + 1) ** percentage;
-                if (index === 0 && player.milestones[2][0] >= 7 && player.milestones[3][0] >= 7) { time = 31556952; }
-            } else if (stageIndex === 5) {
-                time = index === 0 ? (3600 / (percentage * 2 + 1)) : 1200;
+            if (index !== 2) {
+                const percentage = level / (pointer.scaling[index].length - 1);
+                if (stageIndex === 1) {
+                    time = 14400 / (percentage * (index === 1 ? 11 : 3) + 1) ** percentage;
+                } else if (stageIndex === 2) {
+                    time = 28800 / (percentage * (index === 1 ? 23 : 7) + 1) ** percentage;
+                } else if (stageIndex === 3) {
+                    time = 43200 / (percentage * (index === 1 ? 35 : 11) + 1) ** percentage;
+                } else if (stageIndex === 4) {
+                    time = 57600 / (percentage * (index === 1 ? 47 : 15) + 1) ** percentage;
+                    if (index === 0 && player.milestones[2][0] >= 7 && player.milestones[3][0] >= 7) { time = 31556952; }
+                } else if (stageIndex === 5) {
+                    time = index === 0 ? (3600 / (percentage * 2 + 1)) : 1200;
+                }
+                if (player.tree[0][0] === 1 && player.challenges.stability < 1) { time /= 4; }
             }
-            if (player.tree[0][0] === 1 && player.challenges.stability < 1) { time /= 4; }
         } else if (player.tree[0][4] >= 1) { time = 600; }
         pointer.reward[index] = time;
         pointer.need[index].setValue(pointer.scaling[index][level]);
@@ -3360,13 +3391,14 @@ const awardMilestone = (index: number, stageIndex: number) => {
     player.milestones[stageIndex][index]++;
     assignMilestoneInformation(index, stageIndex);
 
-    const maxed = !player.inflation.vacuum && stageIndex < 6 && index < 2 && player.milestones[stageIndex][index] >= pointer.scaling[index].length;
-    if (globalSave.toggles[6]) { Notify(`Milestone '${pointer.name[index]}' new tier completed${maxed ? ', Maxed' : ''}`); }
     if (!player.inflation.vacuum) {
-        player.strange[0].current++;
-        player.strange[0].vacuum++;
-        player.strange[0].total[1]++;
-        assignBuildingsProduction.strange0();
+        const strangeIndex = index === 2 ? 1 : 0;
+        player.strange[strangeIndex].current++;
+        player.strange[strangeIndex].vacuum++;
+        player.strange[strangeIndex].total[1]++;
+        assignBuildingsProduction[`strange${strangeIndex}`]();
+        const maxed = /*stageIndex < 6 && */index < 2 && player.milestones[stageIndex][index] >= pointer.scaling[index].length;
+        if (globalSave.toggles[6]) { Notify(`Milestone '${pointer.name[index]}' new tier completed${maxed ? ', Maxed' : ''}`); }
         if (maxed && index === 0) {
             if (stageIndex === 2 || stageIndex === 3) {
                 assignMilestoneInformation(0, 4);
@@ -3379,6 +3411,7 @@ const awardMilestone = (index: number, stageIndex: number) => {
         global.dischargeInfo.total = calculateEffects.effectiveGoals();
         assignMaxLevel(0, 3, 'researchesExtra', true);
         assignMaxLevel(0, 4, 'researches', true);
+        if (globalSave.toggles[6]) { Notify(`Milestone '${pointer.name[index]}' new tier completed`); }
     }
     awardMilestone(index, stageIndex);
 };

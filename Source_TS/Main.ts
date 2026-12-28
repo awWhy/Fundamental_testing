@@ -768,9 +768,8 @@ const loadoutsCurrent = () => {
         strangenessInfo[s].cost = cloneArray(firstCost);
         trueInfo[`strangenessS${s as 1}Cost`] = cloneArray(firstCost);
         trueInfo[`strangenessS${s as 1}Scale`] = cloneArray(strangenessInfo[s].scaling);
+        if (s !== 2 && s !== 5) { strangenessInfo[s].maxActive = strangenessInfo[s].firstCost.length; }
     }
-    strangenessInfo[4].maxActive = strangenessInfo[4].firstCost.length;
-    strangenessInfo[6].maxActive = strangenessInfo[6].firstCost.length;
     for (let s = 1; s < milestonesInfo.length; s++) {
         player.milestones[s] = createArray(milestonesInfo[s].needText.length, 0);
         for (let i = 0; i < milestonesInfo[s].needText.length; i++) {
@@ -2199,8 +2198,8 @@ try { //Start everything
             if (value === null) { return; }
             value = value.trim().toLowerCase();
             if (value === 'strange quarks' || value === 'quarks') {
-                for (let i = 1; i < (player.inflation.vacuum ? 6 : 5); i++) {
-                    player.strangeness[i] = cloneArray(playerStart.strangeness[i]);
+                for (let s = 1; s <= (player.inflation.vacuum ? 6 : 5); s++) {
+                    player.strangeness[s] = cloneArray(playerStart.strangeness[s]);
                 }
                 if (!player.inflation.vacuum) { player.strangeness[6][3] = 0; }
                 player.strange[0].current = player.strange[0].vacuum;

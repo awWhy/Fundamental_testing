@@ -365,8 +365,7 @@ export const global: globalType = {
         name: ['Strange quarks', 'Strangelets'],
         stageBoost: [1, 1, 1, 1, 1, 1],
         strangeletsInfo: [0, 1],
-        strange0Gain: 0,
-        strange1Gain: 0
+        strangeGain: [0, 0]
     },
     upgradesInfo: [
         {} as globalType['upgradesInfo'][0], { //Stage 1
@@ -1079,6 +1078,7 @@ export const global: globalType = {
                 'Energy increase',
                 'Conservation of Mass',
                 'Conservation of Energy'
+                //'Energy world'
             ],
             effectText: [
                 () => `Boost Microworld Structures by ${format(player.inflation.vacuum ? 2 : 1.8)}.`,
@@ -1088,17 +1088,18 @@ export const global: globalType = {
                 () => `Automatically Discharge upon reaching next Goal or spending Energy. (Needs to be enabled in Settings)${global.strangenessInfo[1].max[4] > 1 ? `\nSecond level will make Discharge goals to be based on true Energy and without needing to reset${player.inflation.vacuum ? '' : ', and will also prevent Energy to be spent when creating any Upgrade types'}.` : ''}`,
                 () => 'Make auto for all Microworld Structures permanent.',
                 () => `${player.verses[0].current >= 13 ? 'Total' : 'Unspent'} Strange quarks will boost Microworld by improving its Structures${global.strangenessInfo[1].max[6] > 1 ? ' at level 1 and by improving Tritium, reducing Discharge goals requirement at level 2' : ''}.\n(Formula: Strange quarks ^${format(player.inflation.vacuum ? 0.26 : 0.22)} | Effect: ${format(global.strangeInfo.stageBoost[1], { padding: true })})${player.strangeness[1][6] < 2 && global.strangenessInfo[1].max[6] > 1 ? '\n(Level 2 of this Strangeness will increase cost scaling for every other Strange boost)' : ''}`,
-                () => 'Increase Energy gain from creating Preons by +2.',
+                () => player.inflation.vacuum ? 'Increase Energy gain from creating Preons by +2.' : 'Something.',
                 () => { //[8]
                     const improved = player.challenges.supervoid[3] >= 5;
                     return `No Mass will be lost when creating Preons${improved ? '' : ', only works when Accretion Stage is unlocked'}.\nSecond level will disable auto Accretion Structures while Cosmic dust is hardcapped and don't have enough Mass for the highest Solar mass conversion${improved ? " or to increase current Rank, but only if Rank is below 'Protostar' and 'Automatic Rank' level is below 2" : ', only works if Interstellar Stage is unlocked'}.`;
                 },
                 () => `No Energy will be lost when creating any Upgrade types${player.challenges.supervoid[3] < 5 ? ', only works when Interstellar Stage is unlocked' : ''}.`
+                //() => 'Unlock a new Structure.'
             ],
             cost: [],
             firstCost: [1, 1, 1, 2, 12, 2, 24, 2, 12, 15600],
             scaling: [2.46, 2, 6, 4, 400, 1, 2.5e13, 6, 10, 1e308],
-            scalingType: [false, false, false, false, false, false, false],
+            scalingType: [false, false, false, false, true, true, true, true, true, true],
             max: [6, 4, 4, 2, 1, 1, 1, 2, 2, 1],
             maxActive: 7
         }, { //Stage 2
@@ -1132,7 +1133,7 @@ export const global: globalType = {
             cost: [],
             firstCost: [1, 1, 2, 2, 12, 4, 24, 16, 800, 9600],
             scaling: [2.46, 2, 3, 4, 800, 1, 2.5e13, 3.4, 3, 1],
-            scalingType: [false, false, false, false, false, false, false],
+            scalingType: [false, false, false, false, true, true, true],
             max: [4, 8, 3, 2, 1, 1, 1, 6, 3, 1],
             maxActive: 7
         }, { //Stage 3
@@ -1165,13 +1166,13 @@ export const global: globalType = {
                     return `Always automatically create all ${['Upgrades', 'Stage Researches', 'Special Researches'][Math.min(player.strangeness[3][6], 2)]} from any Stage${!player.inflation.vacuum && player.strangeness[5][3] < 1 && player.verses[0].current < 3 ? ' before Intergalactic' : ''}.\n(Needs to be enabled in Settings, unlocked automatization: ${unlocked})`;
                 },
                 () => `${player.verses[0].current >= 13 ? 'Total' : 'Unspent'} Strange quarks will boost Accretion by reducing cost of its Structures${global.strangenessInfo[3].max[7] > 1 ? " at level 1 and by reducing Rank requirements above 'Protogalaxy', improving Satellites at level 2" : ''}.\n(Formula: Strange quarks ^${format(player.inflation.vacuum ? 0.68 : 0.76)} | Effect: ${format(global.strangeInfo.stageBoost[3], { padding: true })})${player.strangeness[3][7] < 2 && global.strangenessInfo[3].max[7] > 1 ? '\n(Level 2 of this Strangeness will increase cost scaling for every other Strange boost)' : ''}`,
-                () => `Delay Cosmic dust hardcap by ${format(1.4)} per level.`,
-                () => `Unlock a new Accretion Rank to achieve.${global.strangenessInfo[3].max[9] > 1 ? '\nSecond level will allow Ranks to go above the max, but they will only increase effective Rank.' : ''}`
+                () => player.inflation.vacuum ? `Delay Cosmic dust hardcap by ${format(1.4)} per level.` : "Weaken 'Jovian planet' Rank and furher softcap and softcap scaling.",
+                () => player.inflation.vacuum ? `Unlock a new Accretion Rank to achieve.${global.strangenessInfo[3].max[9] > 1 ? '\nSecond level will allow Ranks to go above the max, but they will only increase effective Rank.' : ''}` : 'Remove limit for max Rank, but new Ranks only increase effective Rank.'
             ],
             cost: [],
             firstCost: [1, 2, 2, 24, 12, 4, 4, 24, 18000, 2.16e6],
             scaling: [2, 3.4, 3, 1, 100, 1, 1.74, 2.5e13, 2.46, 1e7],
-            scalingType: [false, false, false, false, false, false, false, false],
+            scalingType: [false, false, false, false, true, true, false, true, true, true],
             max: [8, 4, 3, 1, 1, 1, 3, 1, 6, 1],
             maxActive: 8
         }, { //Stage 4
@@ -1210,7 +1211,7 @@ export const global: globalType = {
             cost: [],
             firstCost: [1, 2, 4, 2, 12, 6, 6, 24, 12000, 2.4e5],
             scaling: [2, 3.4, 3, 4, 1900, 1, 1.74, 2.5e13, 2, 3],
-            scalingType: [false, false, false, false, false, false, true, false, false, false],
+            scalingType: [false, false, false, false, true, true, true, true, true, true],
             max: [8, 4, 3, 2, 1, 1, 1, 1, 8, 3],
             maxActive: 10
         }, { //Stage 5
@@ -1263,7 +1264,7 @@ export const global: globalType = {
             cost: [],
             firstCost: [24, 36, 4, 24, 15600, 24, 480, 120, 6000, 6e6, 2e7],
             scaling: [2, 2, 4, 1, 1e17, 1, 1, 5e12, 1e308, 1e12, 3],
-            scalingType: [false, false, true, false, false, false, true, false, false, false],
+            scalingType: [false, false, true, true, true, true, true, true, true, true],
             max: [8, 8, 2, 1, 1, 1, 1, 1, 1, 1, 3],
             maxActive: 8
         }, { //Stage 6
@@ -1277,14 +1278,14 @@ export const global: globalType = {
             effectText: [
                 () => `Boost global speed by ${format(1.4)}.`,
                 () => `Gain ${format(1.4)} times more Strangelets from ${player.inflation.vacuum ? '' : 'Abyss '}Stage resets.`,
-                () => "Increase max levels for a lot of Strangeness, these include:\n'Fundamental boost', 'Better improvement', 'Free Discharge', 'More Moles', 'Bigger Puddles', 'Improved flow', 'Faster Accretion', 'Intense weathering', 'Hotter Stars', 'Cheaper Stars' and 'Bigger Structures'.",
+                () => `Increase max levels for a lot of Strangeness, these include:\n${player.inflation.vacuum ? "'Fundamental boost', 'Better improvement', 'Free Discharge', 'More Moles', 'Bigger Puddles', 'Improved flow', 'Faster Accretion', 'Intense weathering', 'Hotter Stars', 'Cheaper Stars' and 'Bigger Structures'" : "'Free Discharge', 'Bigger Puddles', 'Faster Accretion', 'Hotter Stars' and 'Strange gain'"}.`,
                 () => `Unlock a new mini Stage '${global.challengesInfo[2].name}' and activate all of its effects.\n${global.challengesInfo[2].name} can be found at the 'Advanced' subtab.`,
-                () => player.inflation.vacuum ? 'Add bonus Milestone tiers from +8 to +1 per level based on order starting from first Microworld Milestone to last Intergalactic Milestone.' : 'Add 1 more Milestone for every Stage, new tiers award Strangelets instead and have 0 seconds time limit.'
+                () => player.inflation.vacuum ? 'Add bonus Milestone tiers from +8 to +1 per level based on order starting from first Microworld Milestone to last Intergalactic Milestone.' : 'Add 1 more Milestone for the first 5 Stages, new tiers award Strangelets instead and have 0 seconds time limit.'
             ],
             cost: [],
             firstCost: [1e15, 3e15, 2e16, 4e14, Infinity],
             scaling: [9, 9, 25, 1, 1],
-            scalingType: [false, false, false, false, false],
+            scalingType: [true, true, true, true, true],
             max: [6, 6, 4, 1, 1],
             maxActive: 0
         }
@@ -1390,9 +1391,20 @@ export const global: globalType = {
                 () => `Reach ${format(global.milestonesInfo[1].need[2])} Discharge goals.`
             ],
             rewardText: [
-                () => player.inflation.vacuum ? `Microworld Structures strength increased by ${format(global.milestonesInfo[1].reward[0], { padding: true })}.` : 'Increase base for the Stage reset reward by +1.',
+                () => player.inflation.vacuum ? `Microworld Structures strength increased by ${format(global.milestonesInfo[1].reward[0], { padding: true })}.` : 'Increases base for the Stage reset reward by +1.',
                 () => player.inflation.vacuum ? `Effective Energy increased by ${format(global.milestonesInfo[1].reward[1], { padding: true })}.` : 'Permanent Microworld Stage.',
-                () => '.'
+                () => {
+                    const rewards = [];
+                    const level = player.milestones[1][2];
+                    if (level >= 1) { rewards.push("'No idea' (Interstellar)"); }
+                    //if (level >= 5) { rewards.push("'Energy increase' (Microworld)"); }
+                    if (level >= 3) { rewards.push("max level increased for 'Automatic Discharge'"); }
+                    if (level >= 2) {
+                        const levelFloor = Math.floor(level / 2);
+                        rewards.push(`increases base for the Stage reset reward by +${format((1 + levelFloor) * levelFloor / 2)}`);
+                    }
+                    return `${rewards.length !== 0 ? rewards.join(', ') : 'None'}.`;
+                }
             ],
             progress: [
                 () => player.inflation.vacuum ? player.buildings[1][1].current : player.buildings[1][0].reset,
@@ -1404,7 +1416,7 @@ export const global: globalType = {
             scaling: [
                 [1e152, 1e158, 1e164, 1e170, 1e178, 1e190],
                 [23800, 24600, 25800, 27000, 28200, 29600],
-                [9, 1]
+                [9, 10]
             ],
             recent: [0, 0, 0],
             maxActive: 2
@@ -1422,7 +1434,18 @@ export const global: globalType = {
             rewardText: [
                 () => player.inflation.vacuum ? `Puddles strength increased by ${format(global.milestonesInfo[2].reward[0], { padding: true })}.` : "First Intergalactic Structure. (Nebula)\n(Half of the requirement to over-extend 'Remnants of past' time limit)",
                 () => player.inflation.vacuum ? `Decrease Drops requirement to get a Cloud by ${format(global.milestonesInfo[2].reward[1], { padding: true })}.` : 'Permanent Submerged Stage.',
-                () => '.'
+                () => {
+                    const rewards = [];
+                    const level = player.milestones[2][2];
+                    if (level >= 1) { rewards.push("'Rank raise' (Accretion)"); }
+                    //if (level >= 5) { rewards.push("'Improved flow' (Submerged)"); }
+                    if (level >= 3) { rewards.push("max level increased for 'Automatic Vaporization'"); }
+                    if (level >= 2) {
+                        const levelFloor = Math.floor(level / 2);
+                        rewards.push(`increases base for the Stage reset reward by +${format((1 + levelFloor) * levelFloor / 2)}`);
+                    }
+                    return `${rewards.length !== 0 ? rewards.join(', ') : 'None'}.`;
+                }
             ],
             progress: [
                 () => player.buildings[2][1].reset,
@@ -1434,7 +1457,7 @@ export const global: globalType = {
             scaling: [
                 [1e30, 1e32, 1e34, 1e36, 1e38, 1e40, 1e44],
                 [1500, 2300, 3100, 3900, 4700, 5500, 6400],
-                [1e40, 100]
+                [1e40, 1e44]
             ],
             recent: [0, 0, 0],
             maxActive: 2
@@ -1452,7 +1475,18 @@ export const global: globalType = {
             rewardText: [
                 () => player.inflation.vacuum ? `Cosmic dust strength increased by ${format(global.milestonesInfo[3].reward[0], { padding: true })}.` : "Second Intergalactic Structure. (Star cluster)\n(Half of the requirement to over-extend 'Remnants of past' time limit)",
                 () => player.inflation.vacuum ? `Increase effective Rank by +${format(global.milestonesInfo[3].reward[1])}.` : 'Permanent Accretion Stage.',
-                () => '.'
+                () => {
+                    const rewards = [];
+                    const level = player.milestones[3][2];
+                    if (level >= 1) { rewards.push("'Energy world' (Microworld, WIP)"); }
+                    //if (level >= 5) { rewards.push("'Mass delay' (Accretion)"); }
+                    if (level >= 3) { rewards.push("max level increased for 'Automatic Rank'"); }
+                    if (level >= 2) {
+                        const levelFloor = Math.floor(level / 2);
+                        rewards.push(`increases base for the Stage reset reward by +${format((1 + levelFloor) * levelFloor / 2)}`);
+                    }
+                    return `${rewards.length !== 0 ? rewards.join(', ') : 'None'}.`;
+                }
             ],
             progress: [
                 () => player.buildings[3][0].reset,
@@ -1464,7 +1498,7 @@ export const global: globalType = {
             scaling: [
                 [1e32, 1e34, 1e36, 1e38, 1e40, 1e42, 1e45],
                 [24, 28, 32, 36, 40, 44, 50],
-                [6, 1]
+                [6, 7]
             ],
             recent: [0, 0, 0],
             maxActive: 2
@@ -1477,12 +1511,17 @@ export const global: globalType = {
             needText: [
                 () => `Produce at least ${format(global.milestonesInfo[4].need[0])} Stardust this reset.`,
                 () => `Have ${player.inflation.vacuum ? 'current Black holes' : 'Solar mass after Collapse'} reach ${format(global.milestonesInfo[4].need[1])} or more.`,
-                () => `Create ${format(global.milestonesInfo[4].need[2])} self-made (spoiler) in current reset.` //Gravastars
+                () => `Have ${format(global.milestonesInfo[4].need[2])} self-made Gravastars on hands.`
             ],
             rewardText: [
                 () => player.inflation.vacuum ? `Interstellar Stars strength increased by ${format(global.milestonesInfo[4].reward[0], { padding: true })}.` : "New Intergalactic themed Strangeness, Milestone and second level of 'Element automatization'.",
                 () => player.inflation.vacuum ? `Black holes effect increased by ${format(global.milestonesInfo[4].reward[1], { padding: true })}.` : 'Unlocked Galaxy Researches and a new Milestone.',
-                () => '.'
+                () => {
+                    return 'None.';
+                    //const rewards = [];
+                    //const level = player.milestones[4][2];
+                    //return `${rewards.length !== 0 ? rewards.join(', ') : 'None'}.`;
+                }
             ],
             progress: [
                 () => player.buildings[4][0].reset,
@@ -1494,7 +1533,7 @@ export const global: globalType = {
             scaling: [
                 [1e48, 1e49, 1e50, 1e52, 1e54, 1e56, 1e58, 1e60],
                 [9000, 12000, 16000, 22000, 30000, 42000, 60000, 84000],
-                [1, 1]
+                [100, 200]
             ],
             recent: [0, 0, 0],
             maxActive: 2
@@ -1512,7 +1551,12 @@ export const global: globalType = {
             rewardText: [
                 () => player.inflation.vacuum ? `First two Intergalactic Structures strength increased by ${format(global.milestonesInfo[5].reward[0], { padding: true })}.` : "Unlock a new Intergalactic Strangeness 'Strange gain' and second level of 'Automatic Stage'.",
                 () => player.inflation.vacuum ? `Boost per Galaxy is increased by +${format(global.milestonesInfo[5].reward[1])}.` : "Unlock a new Intergalactic Upgrade 'Galactic Merger'.",
-                () => '.'
+                () => {
+                    return 'None.';
+                    //const rewards = [];
+                    //const level = player.milestones[5][2];
+                    //return `${rewards.length !== 0 ? rewards.join(', ') : 'None'}.`;
+                }
             ],
             progress: [
                 () => {
@@ -1528,19 +1572,19 @@ export const global: globalType = {
             scaling: [
                 [1460, 1540, 1620, 1700, 1780, 1860, 1940, 2020],
                 [1, 2, 4, 6, 10, 14, 18, 22],
-                [200, 100]
+                [4000, 8000]
             ],
             recent: [0, 0, 0],
             maxActive: 2
         }, { //Stage 6
-            name: ['Darkest flow'],
-            needText: [() => `Nucleate to ${format(global.milestonesInfo[6].need[0])} ${global.april.dark} fluid.`],
-            rewardText: [() => '.'],
-            progress: [() => player.darkness.fluid],
+            name: [],
+            needText: [],
+            rewardText: [],
+            progress: [],
             need: [],
-            reward: [0],
-            scaling: [[40, 2]],
-            recent: [0],
+            reward: [],
+            scaling: [],
+            recent: [],
             maxActive: 0
         }
     ],
@@ -1617,8 +1661,8 @@ export const global: globalType = {
         effectText: () => {
             if (global.april.quantum) { return '<p class="cyanText">‒ Global speed is set to 0\n‒ Stage resets are disabled\n‒ All Stages are removed from reset cycle</p>'; }
             const completions = player.challenges.stability;
-            return `<p class="orchidText">‒ Global speed is decreased by ${format(4 * 8 ** completions, { padding: 'exponent' })}\n‒ Milestones time limit is 0 seconds\n‒ Permanent Stages are removed from reset cycle\n‒ Some nerfs get harsher after every Completion</p>
-            <p class="greenText">‒ Strange quarks from Stage resets are decreased by ${format(2 ** completions, { padding: 'exponent' })}\n‒ Strange quarks from non-Interstellar Stage resets are further decreased by ${format(4 * 2 ** completions, { padding: 'exponent' })}\n‒ Stage resets above ${9 - completions} decrease Strange quarks from the Stage resets by 2\n‒ Going above 10 minutes of the Stage time will force Stage reset\n‒ If can't reset after 10 minutes then Vacuum reset is forced instead${completions >= 5 ? '\n‒ Milestones always reset on Challenge entrance' : ''}\n‒ Passive Strange quarks gain is disabled</p>
+            return `<p class="orchidText">‒ Global speed is decreased by ${format(4 * 8 ** completions, { padding: 'exponent' })}\n‒ Milestones time limit is 0 seconds\n‒ Permanent Stages are removed from reset cycle\n‒ Some nerfs get harsher after every Completion\n${completions >= 5 ? '‒ Milestones always reset on Challenge entrance' : 'More nerfs will be shown with more Completions'}</p>
+            <p class="greenText">${completions >= 1 ? `‒ Strange quarks from Stage resets are decreased by ${format(2 ** completions, { padding: 'exponent' })}\n` : ''}‒ Strange quarks from non-Interstellar Stage resets are further decreased by ${format(4 * 2 ** completions, { padding: 'exponent' })}\n‒ Stage resets above ${9 - completions} decrease Strange quarks from the Stage resets by 2\n‒ Going above 10 minutes of the Stage time will force Stage reset\n‒ If can't reset after 10 minutes then Vacuum reset is forced instead\n‒ Passive Strange quarks gain is disabled</p>
             <p class="darkvioletText">‒ Galaxies scale in cost faster by +${format(0.01)}\n‒ Intergalactic Upgrade 'Galactic Merger' cost ${format(1e10)} times more\n‒ Merge requirement is set to ${22 + completions}${player.progress.main >= 24 ? ' (swapping Merge type is disabled)\n‒ Creation of Universes is disabled' : ''}</p>`;
         },
         needText: ['1 Completion', '2 Completions', '3 Completions', '4 Completions', '5 Completions', '6 Completions', '7 Completions', '8 Completions', '9 Completions', '10 Completions'],
@@ -1711,18 +1755,18 @@ export const vacuumStart: vacuumStartType = {
             new Overlimit(1e52), new Overlimit(1e54), new Overlimit(1e200),
             new Overlimit('1e270'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000'), new Overlimit('1e9000')
         ],
-        strangenessS1Cost: [1.25, 1, 1.5, 2, 4, 2, 24],
-        strangenessS1Scale: [0.75, 0.5, 0.5, 2, 0, 0, 0],
+        strangenessS1Cost: [1.25, 1, 1.5, 2, 4, 2, 24, Infinity, Infinity, Infinity],
+        strangenessS1Scale: [0.75, 0.5, 0.5, 2, 1, 1, 1, 1, 1, 1],
         strangenessS2Cost: [1, 1.2, 2, 2, 4, 2, 24],
-        strangenessS2Scale: [0.5, 0.6, 1, 2, 0, 0, 0],
-        strangenessS3Cost: [1.2, 1, 2, 4, 4, 2, 4, 24],
-        strangenessS3Scale: [0.6, 1, 1, 0, 0, 0, 2, 0],
+        strangenessS2Scale: [0.5, 0.6, 1, 2, 1, 1, 1],
+        strangenessS3Cost: [1.2, 1, 2, 4, 4, 2, 4, 24, Infinity, 2e11],
+        strangenessS3Scale: [0.6, 1, 1, 1, 1, 1, 2, 1, 1, 1],
         strangenessS4Cost: [1.5, 1.5, 4, 2, 4, 2, 4, 24, Infinity, 2e8],
-        strangenessS4Scale: [0.75, 1.5, 1, 2, 0, 0, 18, 0, 0, 0],
+        strangenessS4Scale: [0.75, 1.5, 1, 2, 1, 1, 18, 1, 1, 1],
         strangenessS5Cost: [20, 24, 240, 24, 6000, 24, 20, 120, Infinity, 6e6],
-        strangenessS5Scale: [20, 24, 2, 0, 0, 0, 12, 0, 0, 0],
-        strangenessS6Cost: [Infinity, Infinity, Infinity, 6e9, Infinity],
-        strangenessS6Scale: [0, 0, 0, 0, 0],
+        strangenessS5Scale: [20, 24, 2, 1, 1, 1, 12, 1, 1, 1],
+        strangenessS6Cost: [1e6, 1e6, 1e8, 6e9, 1e5],
+        strangenessS6Scale: [6, 9, 25, 1, 1],
         rest: [new Overlimit(1e4), 1e3, 1e2, 2e30]
     }
 };
@@ -1794,20 +1838,17 @@ export const prepareVacuum = (state: boolean) => { //Must not use direct player 
             specialHTML.buildingHTML[1].unshift('Preon.png', 'Quarks.png');
         }
 
-        for (let s = 1; s <= 6; s++) {
-            if (s !== 6) {
-                milestonesInfo[s].maxActive = 2;
-                if (s !== 5) {
-                    buildingsInfo.maxActive[s] = buildingsInfo.firstCost[s].length;
-                    upgradesInfo[s].maxActive = upgradesInfo[s].firstCost.length;
-                    if (s !== 1 && s !== 3) { researchesInfo[s].maxActive = researchesInfo[s].firstCost.length; }
-                    researchesExtraInfo[s].maxActive = researchesExtraInfo[s].firstCost.length;
-                }
+        for (let s = 1; s <= 5; s++) {
+            milestonesInfo[s].maxActive = 2;
+            if (s !== 5) {
+                buildingsInfo.maxActive[s] = buildingsInfo.firstCost[s].length;
+                upgradesInfo[s].maxActive = upgradesInfo[s].firstCost.length;
+                if (s !== 1 && s !== 3) { researchesInfo[s].maxActive = researchesInfo[s].firstCost.length; }
+                researchesExtraInfo[s].maxActive = researchesExtraInfo[s].firstCost.length;
             }
-            if (s !== 4) { strangenessInfo[s].maxActive = s === 6 ? 4 : strangenessInfo[s].firstCost.length; }
+            if (s === 2 || s === 5) { strangenessInfo[s].maxActive = strangenessInfo[s].firstCost.length; }
         }
         upgradesInfo[6].maxActive = upgradesInfo[6].firstCost.length;
-        milestonesInfo[6].maxActive = 0;
 
         getId('milestonesSubtext').innerHTML = 'Requires <span class="darkvioletText">Void Milestones</span> Inflation to be active to enable effects';
         milestone1S1.src = 'Used_art/Preon.png';
@@ -1854,13 +1895,11 @@ export const prepareVacuum = (state: boolean) => { //Must not use direct player 
         disabledIDs.push(getId('toggleNormal4'), getId('toggleNormal6'), getId('stageInput'), getId('stageInputType'), getId('mergeInput'), getId('mergeInputSince'));
         conditions.push(true, false, true, true, true, true);
 
-        for (let i = strangenessInfo[6].maxActive + 1; i <= strangenessInfo[6].cost.length; i++) { getId(`strange${i}Stage6`).style.display = 'none'; }
+        getId('strange5Stage6').style.display = 'none';
         for (let s = 1; s < 6; s++) {
             getId(`milestone3Stage${s}Div`).style.display = 'none';
             getId(`milestone3Stage${s}Main`).style.display = 'none';
         }
-        getId('milestone1Stage6Div').style.display = 'none';
-        getId('milestonesStage6Main').style.display = 'none';
     } else {
         specialHTML.footerStatsHTML[1][0] = ['Quarks.png', 'stage1borderImage cyanText', 'Quarks'];
         buildingsInfo.hoverText[2][0] = 'Moles';
@@ -1890,11 +1929,10 @@ export const prepareVacuum = (state: boolean) => { //Must not use direct player 
         researchesExtraInfo[2].maxActive = 3;
         researchesExtraInfo[3].maxActive = 4;
         researchesExtraInfo[4].maxActive = 3;
-        for (let s = 1; s <= 6; s++) {
-            if (s !== 6) { milestonesInfo[s].maxActive = 3; }
-            if (s !== 4) { strangenessInfo[s].maxActive = strangenessInfo[s].scalingType.length; }
+        for (let s = 1; s <= 5; s++) {
+            milestonesInfo[s].maxActive = 3;
+            if (s === 2 || s === 5) { strangenessInfo[s].maxActive = strangenessInfo[s].scalingType.length; }
         }
-        milestonesInfo[6].maxActive = 1;
         getId('milestonesSubtext').innerHTML = 'Completing any tier will award 1 <span class="greenText">Strange quark</span>';
         milestone1S1.src = 'Used_art/Quarks.png';
         milestonesInfo[2].name[0] = 'A Nebula of Drops';
@@ -1927,7 +1965,12 @@ export const prepareVacuum = (state: boolean) => { //Must not use direct player 
         getId('researchAuto2').style.display = 'none';
         getId('element0').style.display = 'none';
         getId('strange1Unlocked').style.display = 'none';
+        getId('strange8Stage1').style.display = 'none';
+        getId('strange9Stage1').style.display = 'none';
+        getId('strange10Stage1').style.display = 'none';
+        getId('strange9Stage3').style.display = 'none';
         getId('strange9Stage4').style.display = 'none';
+        getId('strange9Stage5').style.display = 'none';
         for (let s = 1; s <= 5; s++) {
             for (let i = strangenessInfo[s].maxActive + 1; i <= strangenessInfo[s].cost.length; i++) {
                 getId(`strange${i}Stage${s}`).style.display = 'none';
@@ -1937,10 +1980,10 @@ export const prepareVacuum = (state: boolean) => { //Must not use direct player 
         }
         getId('energyGainStage1Build1').style.display = 'none';
         getId('energyGainStage1Build2').style.display = 'none';
+        getId('rankStat6').style.display = 'none';
+        getId('rankStat7').style.display = 'none';
     }
-    for (let i = 0; i < disabledIDs.length; i++) {
-        disabledIDs[i].classList[conditions[i] ? 'remove' : 'add']('notUnlocked');
-    }
+    for (let i = 0; i < disabledIDs.length; i++) { disabledIDs[i].classList[conditions[i] ? 'remove' : 'add']('notUnlocked'); }
     if (globalSave.SRSettings[0]) {
         for (let i = 0; i < disabledIDs.length; i++) { disabledIDs[i].ariaReadOnly = `${conditions[i]}`; }
     }
@@ -1959,8 +2002,6 @@ export const updatePlayer = (load: playerType, decode = true): string => {
     if (load.inflation === undefined) { throw new ReferenceError('This save file is not from this game or too old'); }
     prepareVacuum(load.inflation.vacuum); //Only to set starting buildings values
 
-    if (load['temp031' as keyof unknown] === undefined && load.version === 'v0.3.1_will_be_deleted') { load.version = 'v0.3.0'; } //Remove
-    (load as any).temp031 ??= true; //Remove
     const oldVersion = load.version;
     if (oldVersion !== playerStart.version) {
         if (oldVersion[3] === '1' || (oldVersion[3] === '2' && Number(oldVersion[5]) < 6)) {
@@ -2103,7 +2144,7 @@ export const updatePlayer = (load: playerType, decode = true): string => {
             if (supervoid[4] > 4) { supervoid[4] = 4; }
             supervoid[5] = 0;
             if (load.challenges.supervoidMax[2] > supervoid[2]) { load.challenges.supervoidMax[2] = supervoid[2]; }
-            if (load.challenges.supervoidMax[2] > supervoid[2]) { load.challenges.supervoidMax[2] = supervoid[2]; }
+            if (load.challenges.supervoidMax[4] > supervoid[4]) { load.challenges.supervoidMax[4] = supervoid[4]; }
             load.challenges.supervoidMax[5] = 0;
             if (load.challenges.stability > 4) { load.challenges.stability = 4; }
             load.cosmon[0].total = trueUniverses[0] + supervoid[1] + supervoid[2] + supervoid[3] + supervoid[4] + supervoid[5] + load.challenges.stability;

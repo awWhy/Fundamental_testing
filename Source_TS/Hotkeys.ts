@@ -316,12 +316,11 @@ export const buyStrangenessMax = (upgrade: number, stageIndex: number, type: 'st
     while (buyStrangeness(upgrade, stageIndex, type) && max) { continue; }
 };
 export const toggleAll = () => {
-    const active = player.stage.active;
-    const toggles = player.toggles.buildings[active];
-    const maxActive = Math.max(global.buildingsInfo.maxActive[active], 2);
+    const toggles = player.toggles.buildings[player.stage.active];
+    const maxActive = Math.max(global.buildingsInfo.maxActive[player.stage.active], 2);
 
     let anyOn = toggles[1];
-    for (let i = 2; !anyOn && i < Math.min(player.ASR[active] + 1, maxActive); i++) {
+    for (let i = 2; !anyOn && i < maxActive; i++) {
         if (toggles[i]) { anyOn = true; }
     }
     for (let i = 1; i < maxActive; i++) {

@@ -28,13 +28,9 @@ export const checkTab = (tab: gameTab, subtab = null as null | gameSubtab): bool
 };
 
 export const checkBuilding = (index: number, stageIndex: number): boolean => {
-    if (global.buildingsInfo.maxActive[stageIndex] < index + 1) { return false; }
+    if (global.buildingsInfo.maxActive[stageIndex] <= index) { return false; }
 
-    if (stageIndex === 1) {
-        return index >= 1;
-    } else if (stageIndex === 2) {
-        return index >= 1;
-    } else if (stageIndex === 3) {
+    if (stageIndex === 3) {
         if (index === 1) { return (player.inflation.vacuum ? player.buildings[1][1].true : player.accretion.rank) !== 0; }
         if (index === 2) { return player.upgrades[3][2] === 1; }
         if (index === 3) { return player.upgrades[3][4] === 1; }
@@ -42,7 +38,7 @@ export const checkBuilding = (index: number, stageIndex: number): boolean => {
         if (index === 5) { return player.upgrades[3][11] === 1; }
     } else if (stageIndex === 4) {
         if (player.collapse.mass < global.collapseInfo.unlockB[index] && player.researchesExtra[5][0] < 1) { return false; }
-        if (index === 1) { return true; } //player.accretion.rank >= 6 || !player.inflation.vacuum
+        //if (index === 1) { return player.accretion.rank >= 6 || !player.inflation.vacuum; }
         if (index === 2) { return player.researchesExtra[4][0] >= 1; }
         if (index === 3) { return player.researchesExtra[4][0] >= 2; }
         if (index === 4) { return player.researchesExtra[4][0] >= 3; }
@@ -55,7 +51,7 @@ export const checkBuilding = (index: number, stageIndex: number): boolean => {
         if (index === 1) { return player.strangeness[6][3] >= 1 && (player.upgrades[6][0] === 1 || player.researches[6][0] >= 6); }
     }
 
-    return false;
+    return index >= 1;
 };
 
 export const checkVerse = (index: number): boolean => {
@@ -66,7 +62,7 @@ export const checkVerse = (index: number): boolean => {
 export const checkUpgrade = (upgrade: number, stageIndex: number, type: 'upgrades' | 'researches' | 'researchesExtra' | 'researchesAuto' | 'ASR' | 'elements' | 'strangeness' | 'inflation'): boolean => {
     switch (type) { //Some cases are handled by max level being 0
         case 'upgrades':
-            if (global.upgradesInfo[stageIndex].maxActive < upgrade + 1) { return false; }
+            if (global.upgradesInfo[stageIndex].maxActive <= upgrade) { return false; }
             if (stageIndex === 1) {
                 if (upgrade === 0 || upgrade === 1) { return player.inflation.vacuum; }
                 if (upgrade === 3) { return player.upgrades[1][5] === 1 || player.buildings[1][player.inflation.vacuum ? 4 : 2].created; }
@@ -108,7 +104,7 @@ export const checkUpgrade = (upgrade: number, stageIndex: number, type: 'upgrade
             }
             break;
         case 'researches':
-            if (global.researchesInfo[stageIndex].maxActive < upgrade + 1) { return false; }
+            if (global.researchesInfo[stageIndex].maxActive <= upgrade) { return false; }
             if (stageIndex === 1) {
                 return player.upgrades[1][5] === 1;
             } else if (stageIndex === 2) {
@@ -135,7 +131,7 @@ export const checkUpgrade = (upgrade: number, stageIndex: number, type: 'upgrade
             }
             break;
         case 'researchesExtra':
-            if (global.researchesExtraInfo[stageIndex].maxActive < upgrade + 1) { return false; }
+            if (global.researchesExtraInfo[stageIndex].maxActive <= upgrade) { return false; }
             if (stageIndex === 1) {
                 if (upgrade === 1) { return player.researchesExtra[1][2] >= 2; }
                 if (upgrade === 3) { return player.researchesExtra[1][2] >= 1; }
@@ -209,19 +205,23 @@ export const checkUpgrade = (upgrade: number, stageIndex: number, type: 'upgrade
                     if (upgrade === 10) { return player.challenges.void[2] >= 3; }
                     if ([0, 1, 5, 7].includes(upgrade)) { return player.strangeness[5][3] >= 1; }
                 } else if (stageIndex === 6) {
-                    return player.challenges.void[5] >= 2;
+                    if (player.challenges.void[5] < 2) { return false; }
+                    if (upgrade === 4) { return false; }
                 }
             } else {
-                if (global.strangenessInfo[stageIndex].maxActive < upgrade + 1) { return false; }
+                if (global.strangenessInfo[stageIndex].maxActive <= upgrade) { return false; }
                 if (stageIndex === 1) {
                     if (player.challenges.active === 1 && player.milestones[1][1] >= 6) { return false; }
                     if (upgrade === 6) { return player.milestones[4][0] >= 8; }
+                    if (upgrade === 7) { return false; }
                 } else if (stageIndex === 2) {
                     if (player.challenges.active === 1 && player.milestones[2][1] >= 7) { return false; }
                     if (upgrade === 6) { return player.milestones[4][0] >= 8; }
                 } else if (stageIndex === 3) {
                     if (player.challenges.active === 1 && player.milestones[3][1] >= 7) { return false; }
                     if (upgrade === 7) { return player.milestones[4][0] >= 8; }
+                    if (upgrade === 8) { return false; }
+                    if (upgrade === 9) { return player.milestones[2][2] >= 1; }
                 } else if (stageIndex === 4) {
                     if (upgrade >= 7 && player.milestones[4][0] < 8) { return false; }
                     if (upgrade === 8) { return false; }
@@ -231,7 +231,7 @@ export const checkUpgrade = (upgrade: number, stageIndex: number, type: 'upgrade
                     if (upgrade === 2) { return player.milestones[5][0] >= 8; }
                     if (upgrade === 4) { return player.milestones[4][1] >= 8; }
                     if ([0, 1, 3, 5].includes(upgrade)) { return player.milestones[2][0] >= 7 || player.milestones[3][0] >= 7; }
-                    if (upgrade === 8) { return player.strangeness[6][3] >= 1; }
+                    if (upgrade === 8) { return false; }
                     if (upgrade === 9) { return player.tree[1][9] >= 1; }
                 } else if (stageIndex === 6) {
                     if (upgrade === 3) { return player.tree[1][9] >= 1; }
@@ -304,11 +304,11 @@ export const allowedToEnter = (challenge: number): boolean => {
 export const milestoneCheck = (index: number, stageIndex: number): boolean => {
     const pointer = global.milestonesInfo[stageIndex];
     if (player.inflation.vacuum) {
-        if (player.challenges.active !== 0 || player.tree[0][4] < 1 ||
+        if (player.challenges.active !== 0 || index >= pointer.maxActive || player.tree[0][4] < 1 ||
             global.challengesInfo[0].time < player.time[player.toggles.supervoid ? 'vacuum' : 'stage']) { return false; }
     } else if (pointer.scaling[index].length <= player.milestones[stageIndex][index] ||
-        player.progress.main < 11 || (stageIndex === 5 && player.milestones[4][index] < 8) ||
-        ((index === 2 || stageIndex === 6) ? player.strangeness[6][4] < 1 || player.tree[0][4] < 1 : player.tree[0][4] < 1 && pointer.reward[index] < player.time.stage)
+        player.progress.main < 11 || (stageIndex === 5 && player.milestones[4][index] < 8) || (index === 2 && player.strangeness[6][4] < 1) ||
+        (player.tree[0][4] < 1 && pointer.reward[index] < player.time.stage)
     ) { return false; }
     return pointer.need[index].lessOrEqual(pointer.progress[index]());
 };
