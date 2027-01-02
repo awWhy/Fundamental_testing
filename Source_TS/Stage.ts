@@ -52,20 +52,21 @@ export const timeUpdate = (tick: number, timeWarp: null | number = null) => {
     if (player.inflation.vacuum) {
         stageResetCheck(5, true, trueSeconds);
     } else {
-        if (((player.toggles.normal[5] && !player.inflation.falseDone) || player.challenges.active === 1) && auto[9]) { mergeResetCheck(null); }
+        if (((player.toggles.normal[5] && !player.inflation.falseDone) || player.challenges.active === 1) && auto[9]) { mergeResetCheck(false, true); }
         if (player.toggles.normal[6] && universes.lowest[0] <= 1) { stageResetCheck(6, true, 0); }
         stageResetCheck(5, true, trueSeconds);
         stageResetCheck(3, true, 0);
         stageResetCheck(2, true, 0);
         stageResetCheck(1, true, 0);
-        if (player.challenges.active === 1 && time.stage > 600) {
-            if (stageResetCheck(player.stage.current)) {
-                stageResetReward(player.stage.current);
+        if (player.challenges.active === 1 && time.stage > (player.toggles.stability ? 120 : 600)) {
+            const stage = Math.min(player.stage.current, 5);
+            if (stageResetCheck(stage)) {
+                stageResetReward(stage);
                 Notify('Stage reset has been forced');
             } else if (!player.toggles.normal[3] || player.strangeness[5][6] < 2) {
                 if (player.toggles.normal[0] || player.stage.active < 6) { setActiveStage(1); }
                 resetVacuum();
-                Notify('Vacuum reset has been forced');
+                Notify('Failed to Stage reset, Vacuum reset forced instead');
             } else {
                 challengeReset();
                 Notify(`Automatically exited the ${global.challengesInfo[1].name}`);
@@ -122,7 +123,7 @@ export const timeUpdate = (tick: number, timeWarp: null | number = null) => {
         awardMilestone(0, 4);
         const failed = !collapseResetCheck(true);
         awardMilestone(1, 4); //Must be before Merge
-        if (failed) { mergeResetCheck(true); }
+        if (failed) { mergeResetCheck(true, true); }
     } else if (vacuum) {
         global.collapseInfo.starEffect[2] = 1; //Lazy fix
         assignResetInformation.solarHardcap();
@@ -490,8 +491,7 @@ export const calculateEffects: calculateEffectsType = {
         for (let i = 1; i < types.length; i++) { total += types[i]; }
         return total;
     },
-    trueVerses: () => !player.inflation.vacuum ? player.verses[0].true[1] : player.challenges.active === 0 ?
-        player.verses[0].true[player.toggles.supervoid ? 3 : 2] : player.verses[0].true[0],
+    trueVerses: () => player.verses[0].true[player.inflation.vacuum ? (player.challenges.active === 0 ? (player.toggles.supervoid ? 3 : 2) : 0) : (player.challenges.active === 1 ? 4 : 1)],
     versesTypes: () => {
         const types = player.verses[0].true;
         let total = types[0] >= 1 ? 1 : 0;
@@ -530,9 +530,12 @@ export const calculateEffects: calculateEffectsType = {
         if (quarks) {
             base *= (1.4 ** player.strangeness[5][2]) * (calculateEffects.T0Inflation2() ** player.tree[0][2]) * (1.2 ** player.tree[1][1]);
             if (player.challenges.active === 1) {
-                const completions = player.challenges.stability;
-                base /= 2 ** Math.max(player.stage.resets + completions - 8, 0) * 2 ** completions;
-                if (!interstellar) { base /= 2 ** completions * 4; }
+                const completions = player.toggles.stability ? player.verses[0].true[4] : player.challenges.stability;
+                if (!interstellar) {
+                    if (player.toggles.stability) { return 0; }
+                    base /= 2 ** completions * 4;
+                }
+                base /= (player.toggles.stability ? 4 : 2) ** Math.max(player.stage.resets + completions - 8, 0) * 2 ** completions;
             }
         } else {
             base *= (1.4 ** player.strangeness[6][1]) * (calculateEffects.T0Inflation2() ** player.tree[0][6]) * (1.4 ** player.tree[1][2]);
@@ -562,7 +565,7 @@ export const assignBuildingsProduction = {
         if (challenge !== null) {
             speed *= (((44 + tree[0][6]) / 40) ** Math.min(tree[0][2], player.challenges.stability)) * 5 / (5 - Math.min(tree[0][5], player.toggles.improvedOffline));
             if (challenge === 1) {
-                speed /= 8 ** player.challenges.stability * 4;
+                speed /= 8 ** (player.toggles.stability ? player.verses[0].true[4] : player.challenges.stability) * 4;
             }
         }
         return (global.inflationInfo.globalSpeed = speed * (2 ** effective0));
@@ -1328,7 +1331,7 @@ export const buyVerse = (index: number, auto = false): boolean => {
 
     const verse = player.verses[index as 0];
     if (index === 0) {
-        const which = player.challenges.active === 0 ? (player.toggles.supervoid ? 3 : 2) : (player.inflation.vacuum ? 0 : 1);
+        const which = player.inflation.vacuum ? (player.challenges.active === 0 ? (player.toggles.supervoid ? 3 : 2) : 0) : (player.challenges.active === 1 ? 4 : 1);
         if (verse.true[which] === 0) { global.versesInfo.types++; }
         global.versesInfo.true++;
         verse.true[which]++;
@@ -2591,7 +2594,7 @@ export const stageResetCheck = (stageIndex: number, peak = false, quarks = null 
         }
         if (player.elements[26] < 1) { return false; }
         if (quarks !== null) {
-            if (player.challenges.active !== 1) { gainStrange(0, quarks); }
+            if (player.challenges.active !== 1 || player.toggles.stability) { gainStrange(0, quarks); }
 
             if (!player.toggles.auto[0] || player.strangeness[5][6] < (player.inflation.vacuum ? 1 : 2) || player.challenges.active !== null ||
                 (player.toggles.normal[4] && player.toggles.auto[9] && player.upgrades[5][3] === 1 && player.strangeness[5][9] >= 1 && player.merge.input[0] <= 0 && (player.inflation.vacuum || (player.tree[1][9] >= 1 && player.tree[0][4] >= 1)) && player.merge.resets < calculateEffects.mergeMaxResets(true))) { return false; }
@@ -2638,7 +2641,7 @@ export const stageResetUser = async() => {
     if (player.toggles.confirm[0] !== 'None') {
         const array = [];
         if (active === 5) {
-            if (player.inflation.vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && player.challenges.active !== 1)) {
+            if (player.inflation.vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && (player.challenges.active !== 1 || player.toggles.stability))) {
                 if (checkVerse(0) && calculateVerseCost(0) <= global.mergeInfo.score) {
                     array.push('can create the Universe');
                 }
@@ -2715,9 +2718,7 @@ const stageResetReward = (stageIndex: number) => {
             player.strange[1].vacuum += strangelets;
             player.strange[1].total[index] += strangelets;
             assignBuildingsProduction.strange1();
-            if (challenge === null) {
-                exportReward[2] = Math.max(exportReward[2], strangelets) + strangelets * conversion;
-            } else if (challenge === 1) { assignBuildingsProduction.strange0(false); }
+            if (challenge === null) { exportReward[2] = Math.max(exportReward[2], strangelets) + strangelets * conversion; }
         } else {
             const quarks = stageIndex >= 4 ? global.strangeInfo.strangeGain[0] : calculateEffects.strangeGain(false);
             const strangelets = player.inflation.vacuum ? global.strangeInfo.strangeGain[1] : 0;
@@ -3155,18 +3156,21 @@ const collapseReset = () => {
     awardVoidReward(4);
 };
 
-/** Returns true for Auto, only if reset happened, null for rewards forces auto Vacuum reset */
-const mergeResetCheck = (rewards = false as null | boolean): boolean => {
+/** Returns true for Auto, only if reset happened, false type tries to change Vacuum state */
+const mergeResetCheck = (type: boolean, rewards = false): boolean => {
     if (player.upgrades[5][3] !== 1) { return false; }
-    const galaxies = player.buildings[5][3].true;
-    if (!player.inflation.vacuum && (rewards === null || (!rewards && !global.sessionToggles[2]) || player.tree[0][4] < 1 || player.tree[1][9] < 1 || player.challenges.active === 1)) {
-        if (rewards === true || galaxies < calculateEffects.mergeRequirement()) { return false; }
-        if (rewards === null) {
+    if (!type) {
+        if (player.inflation.vacuum ? (player.challenges.stability < 4 || player.challenges.active !== null) : (
+            player.buildings[5][3].true < calculateEffects.mergeRequirement() ||
+            (player.challenges.active === 1 && player.toggles.stability)
+        )) { return false; }
+        if (rewards) {
             if (player.strangeness[5][9] < 1) { return false; }
             mergeReset(true);
         }
         return true;
     }
+    if (!player.inflation.vacuum && (player.tree[0][4] < 1 || player.tree[1][9] < 1 || (player.challenges.active === 1 && !player.toggles.stability))) { return false; }
     assignResetInformation.mergeReward();
     const merge = player.merge;
 
@@ -3193,16 +3197,17 @@ const mergeResetCheck = (rewards = false as null | boolean): boolean => {
                 return true;
             }
         }
-        if (merge.resets >= calculateEffects.mergeMaxResets(true) || (merge.input[1] !== 0 ? merge.since < merge.input[1] : assignResetInformation.timeUntil() > 0) || galaxies < Math.max(merge.input[0], 1)) { return false; }
+        if (merge.resets >= calculateEffects.mergeMaxResets(true) || (merge.input[1] !== 0 ? merge.since < merge.input[1] : assignResetInformation.timeUntil() > 0) || player.buildings[5][3].true < Math.max(merge.input[0], 1)) { return false; }
         mergeReset();
     }
-    return (galaxies >= 1 && merge.resets < calculateEffects.mergeMaxResets(true)) || (global.sessionToggles[2] && player.inflation.vacuum && player.challenges.stability >= 4 && player.challenges.active === null);
+    return player.buildings[5][3].true >= 1 && merge.resets < calculateEffects.mergeMaxResets(true);
 };
 export const mergeResetUser = async() => {
-    if (!mergeResetCheck()) { return; }
+    const stable = player.inflation.vacuum ? (player.challenges.stability < 4 || !global.sessionToggles[2] || player.challenges.active !== null) :
+        (player.challenges.active === 1 ? player.toggles.stability : global.sessionToggles[2] && player.tree[0][4] >= 1 && player.tree[1][9] >= 1);
+    if (!mergeResetCheck(stable)) { return; }
 
-    const stable = player.inflation.vacuum ? (player.challenges.stability < 4 || !global.sessionToggles[2] || player.challenges.active !== null) : (global.sessionToggles[2] && player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && player.challenges.active !== 1);
-    if (player.toggles.confirm[5] !== 'None' && player.challenges.active !== 1) {
+    if (player.toggles.confirm[5] !== 'None') {
         const array = [];
         if (stable) {
             const galaxyCost = calculateBuildingsCost(3, 5).toNumber();
@@ -3212,11 +3217,11 @@ export const mergeResetUser = async() => {
             if (player.stage.active !== 5 && player.stage.active !== 6) {
                 array.push("current active Stage isn't Intergalactic");
             }
-        } else if (player.inflation.falseDone || player.inflation.vacuum) { array.push(`this will force ${player.inflation.vacuum} Vacuum to reset`); }
+        } else if (player.challenges.active !== 1 && (player.inflation.falseDone || player.inflation.vacuum)) { array.push(`this will force ${player.inflation.vacuum} Vacuum to reset`); }
         if (player.toggles.confirm[5] === 'All') { array.push("'All' confirmation is enabled"); }
         if (array.length !== 0) {
             if (!await Confirm(`Prevented Merging because ${array.join(',\nAlso ')}\nReset anyway?`)) { return; }
-            if (!mergeResetCheck()) { return Notify('Merge canceled, requirements are no longer met'); }
+            if (!mergeResetCheck(stable)) { return Notify('Merge canceled, requirements are no longer met'); }
         }
     }
 
@@ -3228,7 +3233,7 @@ export const mergeResetUser = async() => {
 const mergeReset = (vacuumChange = false) => {
     if (vacuumChange) {
         if (player.challenges.active === 1) { return awardStabilityReward(); }
-        if (!player.inflation.falseDone) { //!player.inflation.vacuum
+        if (!player.inflation.falseDone && !player.inflation.vacuum) {
             player.inflation.falseDone = true;
             if (player.progress.main >= 15) {
                 player.cosmon[0].current++;
@@ -3378,7 +3383,7 @@ export const assignMilestoneInformation = (index: number, stageIndex: number) =>
                 }
                 if (player.tree[0][0] === 1 && player.challenges.stability < 1) { time /= 4; }
             }
-        } else if (player.tree[0][4] >= 1) { time = 600; }
+        } else if (player.tree[0][4] >= 1) { time = player.toggles.stability ? 120 : 600; }
         pointer.reward[index] = time;
         pointer.need[index].setValue(pointer.scaling[index][level]);
     }
@@ -3424,7 +3429,7 @@ export const assignChallengeInformation = (index: number) => {
         info.resetType = player.toggles.supervoid ? 'vacuum' : 'stage';
     }
 
-    let time = (index === 1 ? 5400 :
+    let time = (index === 1 ? (player.toggles.stability ? 2400 : 5400) :
         (player.toggles.supervoid ? 1200 : 3600)) / (6 / (6 - Math.min(player.tree[0][5], player.toggles.improvedOffline)));
     if (player.tree[0][0] === 1) { time /= 4; }
     info.time = time;
@@ -3528,14 +3533,15 @@ const awardVoidReward = (index: number): void => {
 };
 /** Challenge 1, requires checking for being inside */
 const awardStabilityReward = () => {
-    const old = player.challenges.stability;
     const info = global.challengesInfo[1];
     if (player.time.vacuum <= info.time) {
         player.challenges.stability++;
+        const cur = player.challenges.stability;
+        if (player.progress.stability[0] < cur) { player.progress.stability[0] = cur; }
         player.cosmon[0].current++;
         player.cosmon[0].total++;
 
-        const rewardText = info.rewardText[old];
+        const rewardText = info.rewardText[0][cur - 1];
         Notify(`New Vacuum stability completion${rewardText !== undefined ? ` and a new reward:\n${rewardText}` : ''}`);
     } else { Notify('No new completions awarded due to reaching time limit'); }
     if (player.stage.active < 6) { setActiveStage(1); }
@@ -3543,27 +3549,33 @@ const awardStabilityReward = () => {
 };
 
 /** 'Notify' only notifies about toggling */
-export const toggleChallengeTypeUser = (notify = false): boolean => {
-    if (player.progress.main < 20) { return false; }
-    const reEnter = player.challenges.active === 0;
+export const toggleChallengeTypeUser = (challenge: number, notify = false): boolean => {
+    if (challenge === 1) {
+        if (player.tree[1][9] < 1 && !player.toggles.stability) { return false; }
+    } else if (challenge === 0) {
+        if (player.progress.main < 20 && !player.toggles.supervoid) { return false; }
+    } else { return false; }
+    const reEnter = player.challenges.active === challenge;
     if (reEnter && player.toggles.normal[7]) {
-        Notify(`Can't be toggled while inside ${global.challengesInfo[0].name} with exit confirmations enabled`);
+        Notify(`Can't be toggled while inside ${global.challengesInfo[challenge].name} with exit confirmations enabled`);
         return false;
     }
     if (reEnter) { challengeReset(); }
 
-    if (global.april.ultravoid === false) {
+    if (challenge === 1) {
+        player.toggles.stability = !player.toggles.stability;
+    } else if (global.april.ultravoid === false) { //Challenge === 0
         global.april.ultravoid = null;
     } else {
         player.toggles.supervoid = !player.toggles.supervoid;
         global.sessionToggles[0] = player.toggles.supervoid;
     }
 
-    assignChallengeInformation(0);
-    if (notify) { Notify(`Toggled into ${global.challengesInfo[0].name}`); }
+    assignChallengeInformation(challenge);
+    if (notify) { Notify(`Toggled into ${global.challengesInfo[challenge].name}`); }
     if (reEnter) {
-        enterExitChallengeUser(0, false);
-        if (player.challenges.active !== 0) { Notify(`Failed to re-enter the ${global.challengesInfo[0].name}`); }
+        enterExitChallengeUser(challenge, false);
+        if (player.challenges.active !== challenge) { Notify(`Failed to re-enter the ${global.challengesInfo[challenge].name}`); }
     }
     visualUpdate();
     numbersUpdate();

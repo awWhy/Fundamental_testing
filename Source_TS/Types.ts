@@ -140,8 +140,8 @@ export interface playerType {
         total: Overlimit[]
     }>>
     verses: [Omit<verse, 'true'> & {
-        /** [True, false, void, supervoid] */
-        true: [number, number, number, number]
+        /** [True, false, void, supervoid, stable] */
+        true: [number, number, number, number, number]
         /** After any End reset */
         highest: number
         /** Lowest Darkness completion on Big Rip/Abyss stage reset, tier[] */
@@ -193,6 +193,8 @@ export interface playerType {
         buildings: boolean[][]
         verses: boolean[]
         supervoid: boolean
+        /** False = Completions mode, true = Universes mode */
+        stability: boolean
         buyX: number
         waitX: number[]
         improvedOffline: number
@@ -216,6 +218,8 @@ export interface playerType {
         universe: number
         element: number
         void: number[]
+        /** [Completions, Universes] */
+        stability: number[]
         quantum?: number
     }
     clone: {
@@ -245,15 +249,20 @@ export interface globalType {
         timeLimit: boolean
         /** Which Rank is displayed */
         rankUpdated: number | null
+        /** How many Universes on last progress check */
+        universes: number
         /** How many resets on last update */
         historyStage: number | null
         /** How many resets on last update */
         historyEnd: number | null
         /** Inflatons on last Supervoid reminder */
         supervoid: number
-        /** Which tabs were visited since last Stage update call */
         visited: {
-            upgrade: boolean
+            /** This Stage */
+            upgrades: boolean
+            elements: boolean
+            strangeness: boolean
+            inflation: boolean
         }
         /** (Phones only) What page for Strangeness is selected, null means all selected */
         MDStrangePage: number | null
@@ -268,7 +277,6 @@ export interface globalType {
         /** [Change into, update type] */
         stage: [number | null, boolean | null]
         autosave: boolean
-        cacheUpdate: boolean
     }
     april: {
         natural: boolean
@@ -505,8 +513,10 @@ export interface globalType {
         /** [Void, Supervoid] */
         rewardText: string[][][]
     }, challengeBase & {
-        needText: string[]
-        rewardText: string[]
+        /** [Completions, Universes] */
+        needText: string[][]
+        /** [Completions, Universes] */
+        rewardText: string[][]
     }, challengeBase & {
         /** Unlocks are in reverse */
         rewardText: string[]
@@ -604,12 +614,12 @@ export interface specialHTMLType {
         settings: string
     }
     cache: {
-        imagesDiv: HTMLDivElement
         /** Lazy way to optimize HTML, without it can't properly detect changes */
         innerHTML: Map<string | HTMLElement, any>
         idMap: Map<string, HTMLElement>
         classMap: Map<string, HTMLCollectionOf<HTMLElement>>
         queryMap: Map<string, HTMLElement>
+        imagesMap: Map<string, HTMLImageElement>
     }
     errorCooldowns: Set<string>
     /** [text, true ? incrementFunc : closeFunc] */

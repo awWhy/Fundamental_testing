@@ -55,7 +55,7 @@ export const checkBuilding = (index: number, stageIndex: number): boolean => {
 };
 
 export const checkVerse = (index: number): boolean => {
-    if (index === 0) { return player.challenges.active === null ? (player.inflation.vacuum || player.tree[0][4] >= 1) : (player.challenges.active === 0 && global.challengesInfo[0].time >= player.time[global.challengesInfo[0].resetType]); }
+    if (index === 0) { return player.challenges.active === null ? (player.inflation.vacuum || player.tree[0][4] >= 1) : global.challengesInfo[player.challenges.active].time >= player.time[global.challengesInfo[player.challenges.active].resetType]; }
     return index === 1;
 };
 
@@ -156,7 +156,7 @@ export const checkUpgrade = (upgrade: number, stageIndex: number, type: 'upgrade
             } else if (stageIndex === 5) {
                 if (player.verses[0].true[player.inflation.vacuum ? 0 : 1] < global.mergeInfo.unlockE[upgrade]) { return false; }
                 if (upgrade === 0) { return (player.inflation.vacuum || player.milestones[4][1] >= 8) && player.strangeness[5][3] >= 1; }
-                return player.inflation.vacuum ? player.accretion.rank >= 7 : (player.tree[0][4] >= 1 && player.challenges.active !== 1);
+                return player.inflation.vacuum ? player.accretion.rank >= 7 : (player.tree[0][4] >= 1 && (player.challenges.active !== 1 || player.toggles.stability));
             } else if (stageIndex === 6) {
                 return player.strangeness[6][3] >= 1;
             }

@@ -121,7 +121,7 @@ const basicFunctions: Record<hotkeysList, () => void> = {
     supervoid: () => {
         if (global.hotkeys.last === 'super') { return; }
         global.hotkeys.last = 'super';
-        toggleChallengeTypeUser(true);
+        toggleChallengeTypeUser(0, true);
     },
     warp: () => offlineWarp(),
     pause: () => {

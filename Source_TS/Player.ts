@@ -1,5 +1,5 @@
 import Overlimit from './Limit';
-import { assignInnerHTML, cloneArray, deepClone, getId, getQuery, playerStart, toggleConfirm, toggleSwap } from './Main';
+import { assignInnerHTML, cacheImage, cloneArray, deepClone, getId, getQuery, playerStart, toggleConfirm, toggleSwap } from './Main';
 import { globalSave, specialHTML } from './Special';
 import { assignMaxLevel, assignMilestoneInformation, calculateEffects, assignBuildingsProduction, assignResetInformation, assignChallengeInformation, logAny, assignUpgradeCost, randomValue } from './Stage';
 import type { globalType, playerType, vacuumStartType } from './Types';
@@ -73,7 +73,7 @@ export const player: playerType = {
     buildings: [[]],
     verses: [
         {
-            true: [0, 0, 0, 0],
+            true: [0, 0, 0, 0, 0],
             current: 0,
             highest: 0,
             lowest: [255, 255, 255],
@@ -130,6 +130,7 @@ export const player: playerType = {
         buildings: [[]],
         verses: [],
         supervoid: false,
+        stability: false,
         buyX: 0,
         waitX: [2],
         improvedOffline: 4
@@ -150,7 +151,8 @@ export const player: playerType = {
         main: 0,
         universe: 0,
         element: 0,
-        void: [0, 0, 0, 0, 0, 0]
+        void: [0, 0, 0, 0, 0, 0, 0],
+        stability: [0, 0]
     },
     clone: {}
 };
@@ -184,19 +186,22 @@ export const global: globalType = {
     debug: {
         timeLimit: false,
         rankUpdated: null,
+        universes: 0,
         historyStage: null,
         historyEnd: null,
         supervoid: 0,
         visited: {
-            upgrade: false
+            upgrades: false,
+            elements: false,
+            strangeness: false,
+            inflation: false
         },
         MDStrangePage: null
     },
     offline: {
         active: true,
         stage: [null, null],
-        autosave: false,
-        cacheUpdate: true
+        autosave: false
     },
     april: {
         natural: false,
@@ -357,7 +362,7 @@ export const global: globalType = {
         producing: [[]] as unknown as globalType['buildingsInfo']['producing']
     },
     versesInfo: {
-        name: ['True', 'False', 'Void', 'Supervoid'],
+        name: ['True', 'False', 'Void', 'Supervoid', 'Stable'],
         true: 0,
         types: 0
     },
@@ -1308,7 +1313,7 @@ export const global: globalType = {
                 return `Boost global speed by unspent ${global.buildingsInfo.name[6][0]} ^${format((effect > 1 ? logAny(effect, player.buildings[6][0].current.toNumber() + 1) : 0.04) * player.tree[0][1], { padding: true })}.\n(Boost per level: ${format(effect, { padding: true })}, softcaps after ${format(calculateEffects.TOInflation1_softcap())} ${global.buildingsInfo.name[6][0]}. Global speed doesn't speed up game ticks)`;
             },
             () => `Gain ${format(calculateEffects.T0Inflation2())} times more Strange quarks from Stage resets per level.${player.progress.main >= 22 ? `\nFirst ${player.challenges.stability} levels (1 per Vacuum stability completion) will also boost global speed by ${format((44 + player.tree[0][6]) / 40)}, but only while inside any Challenge.` : ''}`,
-            () => `Boost global speed and Stage reset reward by ${format(calculateEffects.T0Inflation3_base())}, strength is based on Supervoid progress${player.challenges.stability < 2 ? ' in the current End reset' : ''}.${player.progress.main >= 24 ? `\n(While in true Vacuum effective level is increased by +${format(0.5)} per Void Universe)` : ''}`,
+            () => `Boost global speed and Stage reset reward by ${format(calculateEffects.T0Inflation3_base())}, strength is based on Supervoid progress${player.challenges.stability < 2 ? ' in the current End reset' : ''}.`,
             () => `For false Vacuum it will remove time limit from Milestones${player.tree[1][9] >= 1 ? `, allow Merging without changing Vacuum state, creation of false Universes and being able to reset ${global.challengesInfo[2].name} for Strangelets` : ''}.\nFor true Vacuum it will unlock false Vacuum Milestones for Void. Their effects are active anywhere, but only if this Inflation is active.`,
             () => { //[5]
                 const level = player.tree[0][5];
@@ -1352,7 +1357,7 @@ export const global: globalType = {
                 const index = Math.min(player.tree[1][8] + 1, 4);
                 return `Keep more of ${global.stageInfo.word[index]}${index === 4 ? ' and Intergalactic' : ''} Resources by making related Structures${index >= 4 ? " (doesn't include Galaxies)" : ''} not spend them on creation.\n(Affected Stages: ${unlocks})`;
             },
-            () => "Stabilize false Vacuum, which in turn will unlock new Strangeness and add new effect into 'Void Milestones' Inflation:\nMerging without changing Vacuum state, creation of false Universes and more.\nFor true Vacuum this will allow creation of Quasi-stars inside Void, they will not produce anything and will scale in cost 10 times faster."
+            () => "Stabilize false Vacuum, which in turn will unlock new Strangeness and add new effect into 'Void Milestones' Inflation:\nMerging without changing Vacuum state, creation of false or Stable Universes and more.\nFor true Vacuum this will allow creation of Quasi-stars inside Void, they will not produce anything and will scale in cost 10 times faster."
         ],
         cost: [],
         firstCost: [1, 1, 12, 4, 1.2, 24, 1, 36, 6, 16],
@@ -1635,6 +1640,8 @@ export const global: globalType = {
                 () => player.progress.main >= 25 ? `Create a Galaxy group${global.sessionToggles[0] ? ' (WIP)' : ''}` : null,
                 () => player.progress.main >= 25 ? 'Create a Galaxy cluster (WIP)' : null
                 //() => player.progress.main >= X ? 'Create a Galaxy supercluster (WIP)' : null
+            ], [
+                () => `Inflate 1 ${global.sessionToggles[0] ? 'Supervoid' : 'Void'} Universe${global.sessionToggles[0] ? ' (WIP)' : ''}`
             ]
         ],
         rewardText: [[
@@ -1643,14 +1650,16 @@ export const global: globalType = {
             ["'Mechanical spread' (Submerged)", "'Ocean world' (Submerged)", "'Galactic tide' (Intergalactic)", "'More Milestones' (Abyss, WIP)"],
             ['Multiple max level increases', 'Multiple max level increases', 'Multiple max level increases', 'Multiple max level increases', "'Strange growth' (Intergalactic)", "'Automatic Merge' (Intergalactic)", "'Cheaper Ranks' (Accretion, WIP)"],
             ['Max level increased for auto resets', "'Conservation of Energy' (Microworld)", "'Neutronium' (Interstellar)", "'Mass delay' (Accretion)", "'Newer Upgrade' (Interstellar)"],
-            ["'Rank raise' (Accretion)", 'New Abyss themed Strangeness', 'Max level increased for Intergalactic auto resets', 'Work in progress']
+            ["'Rank raise' (Accretion)", 'New Abyss themed Strangeness', 'Max level increased for Intergalactic auto resets', 'Work in progress'],
+            ["Increase effective level of 'Instability' by +0.5\n(Effect is per Void Universe, but only while in true Vacuum)"]
         ], [
             [],
             ["'Discharge improvement' (Cosmon)", "'Indestructible matter' (Milestone)", "'Conservation of resources' (Cosmon)", 'Work in progress'],
             ["'Vaporization improvement' (Cosmon)", "'Better rewards' (Inflaton)", "'Nerf dispel' (Milestone, WIP)", 'Work in progress'],
             ["'Rank improvement' (Cosmon)", "'Passive Ranks' (Milestone)", "'More Cosmons' (Cosmon)", "'Improved Offline' (Inflaton)", "'Improved conservation' (Milestone)", 'Work in progress', 'Work in progress'],
             ["'Collapse improvement' (Cosmon)", "'More Strangelets' (Cosmon)", "'Stranger gain' (Inflaton)", "'Boundless Mass' (Milestone)'", "'Inflationary boost' (Tachyon, WIP)"],
-            ['Work in progress', 'Work in progress', 'Work in progress', 'Work in progress']
+            ['Work in progress', 'Work in progress', 'Work in progress', 'Work in progress'],
+            ['Work in progress']
         ]],
         resetType: 'stage',
         time: 3600,
@@ -1660,24 +1669,28 @@ export const global: globalType = {
         description: () => !global.april.quantum ? 'A more stable, but still the false Vacuum state\n(Entering will force a Vacuum reset, will be reverted after exiting)' : 'Vacuum state with the lowest possible Energy\n(Entering will force a Quantum reset, will be reverted after exiting)',
         effectText: () => {
             if (global.april.quantum) { return '<p class="cyanText">‒ Global speed is set to 0\n‒ Stage resets are disabled\n‒ All Stages are removed from reset cycle</p>'; }
-            const completions = player.challenges.stability;
-            return `<p class="orchidText">‒ Global speed is decreased by ${format(4 * 8 ** completions, { padding: 'exponent' })}\n‒ Milestones time limit is 0 seconds\n‒ Permanent Stages are removed from reset cycle\n‒ Some nerfs get harsher after every Completion\n${completions >= 5 ? '‒ Milestones always reset on Challenge entrance' : 'More nerfs will be shown with more Completions'}</p>
-            <p class="greenText">${completions >= 1 ? `‒ Strange quarks from Stage resets are decreased by ${format(2 ** completions, { padding: 'exponent' })}\n` : ''}‒ Strange quarks from non-Interstellar Stage resets are further decreased by ${format(4 * 2 ** completions, { padding: 'exponent' })}\n‒ Stage resets above ${9 - completions} decrease Strange quarks from the Stage resets by 2\n‒ Going above 10 minutes of the Stage time will force Stage reset\n‒ If can't reset after 10 minutes then Vacuum reset is forced instead\n‒ Passive Strange quarks gain is disabled</p>
-            <p class="darkvioletText">‒ Galaxies scale in cost faster by +${format(0.01)}\n‒ Intergalactic Upgrade 'Galactic Merger' cost ${format(1e10)} times more\n‒ Merge requirement is set to ${22 + completions}${player.progress.main >= 24 ? ' (swapping Merge type is disabled)\n‒ Creation of Universes is disabled' : ''}</p>`;
+            const toggle = player.toggles.stability;
+            const completions = toggle ? player.verses[0].true[4] : player.challenges.stability;
+            return `<p class="orchidText">‒ Global speed is decreased by ${format(4 * 8 ** completions, { padding: 'exponent' })}\n‒ Milestones time limit is 0 seconds\n‒ Permanent Stages are removed from reset cycle\n‒ Some nerfs get harsher after every ${toggle ? 'Stable Universe' : 'Completion'}\n${player.progress.stability[0] >= 5 ? '‒ Milestones always reset on Challenge entrance' : 'More nerfs will be shown with more Completions'}</p>
+            <p class="greenText">${player.progress.stability[0] >= 1 ? `‒ Strange quarks from Stage resets are decreased by ${format(2 ** completions, { padding: 'exponent' })}\n` : ''}‒ Strange quarks from non-Interstellar Stage resets are ${toggle ? 'disabled' : `further decreased by ${format(4 * 2 ** completions, { padding: 'exponent' })}`}\n‒ Stage resets above ${9 - completions} decrease Strange quarks from the Stage resets by ${toggle ? '4' : '2'}\n‒ Going above ${toggle ? '2' : '10'} minutes of the Stage time will force Stage reset${!toggle ? '\n‒ Passive Strange quarks gain is disabled' : ''}</p>
+            <p class="darkvioletText">‒ Galaxies scale in cost faster by +${format(0.01)}\n‒ Intergalactic Upgrade 'Galactic Merger' cost ${format(1e10)} times more${!toggle ? `\n‒ Merge requirement is set to ${22 + completions}${player.progress.main >= 24 ? ' (swapping Merge type is disabled)' : ''}` : ''}</p>`;
         },
-        needText: ['1 Completion', '2 Completions', '3 Completions', '4 Completions', '5 Completions', '6 Completions', '7 Completions', '8 Completions', '9 Completions', '10 Completions'],
-        rewardText: [
+        needText: [
+            ['1 Completion', '2 Completions', '3 Completions', '4 Completions', '5 Completions', '6 Completions', '7 Completions', '8 Completions', '9 Completions', '10 Completions'],
+            ['1 Stable Universe (WIP)']
+        ],
+        rewardText: [[
             "Improve level 2 of 'Overboost' Inflation\n(Remove boost decay and make it always work in false Vacuum)", //1
             "Make 'Instability' Inflation immune to resets", //2
             'Start true Vacuum with Void equal to Supervoid', //3
-            'Merge type to return back into false Vacuum state', //4
+            'True Vacuum Merge type to return to false Vacuum', //4
             'First two Microworld Milestones no longer reset', //5
             'First two Submerged Milestones no longer reset', //6
             'First two Accretion Milestones no longer reset', //7
             'First two Interstellar Milestones no longer reset', //8
             'First two Intergalactic Milestones no longer reset', //9
             'Start Universe resets or above with true Vacuum' //10
-        ],
+        ], ['Increase Inflaton gain from false Vacuum completions by +1\n(Effect is per Stable Universe)']],
         resetType: 'vacuum',
         time: 5400,
         color: 'darkorchid'
@@ -1851,18 +1864,18 @@ export const prepareVacuum = (state: boolean) => { //Must not use direct player 
         upgradesInfo[6].maxActive = upgradesInfo[6].firstCost.length;
 
         getId('milestonesSubtext').innerHTML = 'Requires <span class="darkvioletText">Void Milestones</span> Inflation to be active to enable effects';
-        milestone1S1.src = 'Used_art/Preon.png';
+        cacheImage(milestone1S1, 'Used_art/Preon.png');
         milestonesInfo[2].name[0] = 'Just a bigger Puddle';
         getQuery('#milestone1Stage2Main > span').textContent = 'Just a bigger Puddle';
         milestone1S2.alt = 'Just a bigger Puddle';
         milestonesInfo[2].name[1] = 'Distant Clouds';
         getQuery('#milestone2Stage2Main > span').textContent = 'Distant Clouds';
-        milestone2S2.src = 'Used_art/Clouds.png';
+        cacheImage(milestone2S2, 'Used_art/Clouds.png');
         milestone2S2.alt = 'Distant Clouds';
         milestone1S3.alt = 'Center of gravity';
         milestonesInfo[3].name[0] = 'Center of gravity';
         getQuery('#milestone1Stage3Main > span').textContent = 'Center of gravity';
-        milestone2S4.src = 'Used_art/Black%20hole.png';
+        cacheImage(milestone2S4, 'Used_art/Black%20hole.png');
         assignInnerHTML('#mergeFalse', 'Return back to <span class="redText">false</span> Vacuum state by <span class="darkvioletText">Merging</span> <span class="grayText">Galaxies</span> together, there are no direct rewards');
         getQuery('#building0S1Stats > h4').textContent = 'M. Mass';
         getQuery('#building0S3Stats > h4').textContent = 'A. Mass';
@@ -1934,18 +1947,18 @@ export const prepareVacuum = (state: boolean) => { //Must not use direct player 
             if (s === 2 || s === 5) { strangenessInfo[s].maxActive = strangenessInfo[s].scalingType.length; }
         }
         getId('milestonesSubtext').innerHTML = 'Completing any tier will award 1 <span class="greenText">Strange quark</span>';
-        milestone1S1.src = 'Used_art/Quarks.png';
+        cacheImage(milestone1S1, 'Used_art/Quarks.png');
         milestonesInfo[2].name[0] = 'A Nebula of Drops';
         getQuery('#milestone1Stage2Main > span').textContent = 'A Nebula of Drops';
         milestone1S2.alt = 'A Nebula of Drops';
         milestonesInfo[2].name[1] = 'Just a bigger Puddle';
         getQuery('#milestone2Stage2Main > span').textContent = 'Just a bigger Puddle';
-        milestone2S2.src = 'Used_art/Puddle.png';
+        cacheImage(milestone2S2, 'Used_art/Puddle.png');
         milestone2S2.alt = 'Just a bigger Puddle';
         milestone1S3.alt = 'Cluster of Mass';
         milestonesInfo[3].name[0] = 'Cluster of Mass';
         getQuery('#milestone1Stage3Main > span').textContent = 'Cluster of Mass';
-        milestone2S4.src = 'Used_art/Main_sequence%20mass.png';
+        cacheImage(milestone2S4, 'Used_art/Main_sequence%20mass.png');
         assignInnerHTML('#mergeFalse', 'Attempt to <span class="darkvioletText">Merge</span> <span class="grayText">Galaxies</span> together, which will result in <span class="orchidText">Vacuum</span> decaying into its <span class="greenText">true</span> state');
         getQuery('#building0S1Stats > h4').textContent = 'Quarks';
         getQuery('#building0S3Stats > h4').textContent = 'Mass';
@@ -2133,10 +2146,13 @@ export const updatePlayer = (load: playerType, decode = true): string => {
             load.toggles.buyX = 0;
             load.toggles.waitX = cloneArray(playerStart.toggles.waitX);
             load.toggles.improvedOffline = 4;
+            load.toggles.stability = false;
             const trueUniverses = load.verses[0].true;
             if (load.verses[0].highest > 13) { load.verses[0].highest = 13; }
             load.progress.element = 0;
             load.progress.universe = 0;
+            load.progress.void[6] = 0;
+            load.progress.stability = [load.challenges.stability, 0];
             if (trueUniverses[1] > 2) { trueUniverses[1] = 2; }
             if (trueUniverses[2] > 1) { trueUniverses[2] = 1; }
             const supervoid = load.challenges.supervoid;
@@ -2160,6 +2176,11 @@ export const updatePlayer = (load: playerType, decode = true): string => {
             throw new ReferenceError(`Save file version ${load.version} is not allowed`);
         }
     }
+    if (load.progress.void[6] === undefined) { //Remove
+        load.progress.void[6] = 0;
+        load.progress.stability = [load.challenges.stability, 0];
+        load.toggles.stability = false;
+    }
     for (let s = 1; s <= 6; s++) {
         if (!(load.toggles.waitX[s] >= 1)) { load.toggles.waitX[s] = 2; }
         fillMissingValues(load.upgrades[s], playerStart.upgrades[s]);
@@ -2176,6 +2197,7 @@ export const updatePlayer = (load: playerType, decode = true): string => {
     }
     fillMissingValues(load.elements, playerStart.elements);
     for (let s = 0; s < playerStart.tree.length; s++) { fillMissingValues(load.tree[s], playerStart.tree[s]); }
+    fillMissingValues(load.verses[0].true, playerStart.verses[0].true);
 
     fillMissingValues(load.toggles.normal, playerStart.toggles.normal);
     fillMissingValues(load.toggles.confirm, playerStart.toggles.confirm);
@@ -2236,6 +2258,7 @@ export const updatePlayer = (load: playerType, decode = true): string => {
     Object.assign(player, load);
 
     /* Final preparations */
+    global.debug.universes = 0;
     global.debug.historyStage = null;
     global.debug.historyEnd = null;
     global.debug.timeLimit = false;

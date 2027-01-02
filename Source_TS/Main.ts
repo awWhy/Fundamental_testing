@@ -1,7 +1,7 @@
 import { player, global, updatePlayer, prepareVacuum, fillMissingValues, vacuumStart, effectsCache } from './Player';
 import { getUpgradeDescription, switchTab, numbersUpdate, visualUpdate, format, getChallengeDescription, stageUpdate, updateCollapsePoints, getChallengeRewards } from './Update';
 import { assignBuildingsProduction, assignChallengeInformation, buyBuilding, buyStrangeness, buyUpgrades, buyVerse, calculateTreeCost, collapseResetUser, dischargeResetUser, endResetUser, enterExitChallengeUser, inflationRefundUser, mergeResetUser, nucleationResetUser, randomValue, rankResetUser, setActiveStage, stageFullReset, stageResetUser, switchStage, timeUpdate, toggleChallengeTypeUser, vaporizationResetUser } from './Stage';
-import { Alert, Prompt, setTheme, changeFontSize, changeFormat, specialHTML, replayEvent, Confirm, preventImageUnload, Notify, MDStrangenessPage, globalSave, toggleSpecial, saveGlobalSettings, openHotkeys, openVersionInfo, errorNotify, enableApril, enableLightness, openGlobalStats, createGlobalStatsWindow } from './Special';
+import { Alert, Prompt, setTheme, changeFontSize, changeFormat, specialHTML, replayEvent, Confirm, Notify, MDStrangenessPage, globalSave, toggleSpecial, saveGlobalSettings, openHotkeys, openVersionInfo, errorNotify, enableApril, enableLightness, openGlobalStats, createGlobalStatsWindow } from './Special';
 import { assignHotkeys, buyAll, buyStrangenessMax, createAll, detectHotkey, detectShift, handleTouchHotkeys, hotkeys, offlineWarp, strangenessAll, toggleAll, toggleShift } from './Hotkeys';
 import { checkUpgrade, stageResetType } from './Check';
 import type { gameSubtab, gameTab, hotkeysList } from './Types';
@@ -76,6 +76,35 @@ export const assignInnerHTML = (id: HTMLElement | string, text: string): boolean
     specialHTML.cache.innerHTML.set(id, text);
     (typeof id === 'string' ? getQuery(id) : id).innerHTML = text;
     return true;
+};
+
+/** Provided element must have src */
+export const cacheImage = (image: HTMLElement, newSrc?: string) => {
+    const oldSrc = (image as HTMLImageElement).src;
+    const cache = specialHTML.cache.imagesMap.get(oldSrc);
+    if (cache === undefined) {
+        const image = document.createElement('img');
+        image.loading = 'lazy';
+        image.src = oldSrc;
+        image.draggable = false;
+        //image.alt = '';
+        getId('imageCache').append(image);
+        specialHTML.cache.imagesMap.set(oldSrc, image);
+    } else { cache.src = oldSrc; }
+    if (newSrc === undefined) { return; }
+    (image as HTMLImageElement).src = newSrc;
+};
+
+/** Resets all cached HTML values */
+export const resetCache = (idsOnly = false) => {
+    specialHTML.cache.idMap.clear();
+    specialHTML.cache.queryMap.clear();
+    specialHTML.cache.classMap.clear();
+    if (!idsOnly) {
+        getId('imageCache').innerHTML = '';
+        specialHTML.cache.imagesMap.clear();
+        specialHTML.cache.innerHTML.clear();
+    }
 };
 
 /** Removes duplicates. Data being null (default) only deletes it, and empty string doesn't add equal sign */
@@ -280,11 +309,6 @@ export const pauseGame = (pause = true) => {
     global.hotkeys.disabled = pause;
     global.offline.active = pause;
     changeIntervals();
-
-    if (!pause && global.offline.cacheUpdate) {
-        global.offline.cacheUpdate = false;
-        preventImageUnload();
-    }
 };
 export const pauseGameUser = () => {
     if (global.offline.active) { return; }
@@ -1343,7 +1367,7 @@ try { //Start everything
     }
     getId('challengeName').addEventListener('click', () => {
         if (global.lastChallenge[0] === 0) {
-            toggleChallengeTypeUser();
+            toggleChallengeTypeUser(0);
         } else if (global.lastChallenge[0] === 1) {
             if (player.challenges.active === 1) { return Notify(`Can't be toggled while inside ${global.challengesInfo[1].name}`); }
             global.april.quantum = !global.april.quantum;
@@ -1360,13 +1384,13 @@ try { //Start everything
             visualUpdate();
             return;
         }
-        toggleChallengeTypeUser();
+        toggleChallengeTypeUser(0);
     });
     getId('voidRewardsHead').addEventListener('click', () => {
         global.sessionToggles[0] = !global.sessionToggles[0];
         getChallengeRewards();
     });
-    for (let s = 1; s <= 5; s++) {
+    for (let s = 1; s <= 6; s++) {
         const image = getId(`voidReward${s}`);
         const clickFunc = () => {
             global.lastChallenge[1] = s;
@@ -1379,7 +1403,9 @@ try { //Start everything
                 clickFunc();
             });
         }
-    } {
+    }
+    getId('stabilityRewardsHead').addEventListener('click', () => { toggleChallengeTypeUser(1); });
+    {
         const input = getQuery('#maxImprovedOffline > input') as HTMLInputElement;
         input.addEventListener('change', () => {
             if (player.challenges.active !== null) {
@@ -2081,7 +2107,7 @@ try { //Start everything
             value += ` ${check}`;
             lower = value.trim().toLowerCase();
         } else if (lower === 'dev') {
-            const check = await Prompt(`Available options: (shame on you if you are using it to cheat)${globalSave.developerMode ? "\n'Toggle' ‒ disable developer mode\n'Edit' ‒ edit current player values" : ''}\n'Console' ‒ console all relevant values\n'Reset' ‒ simulate selected tier reset\n'Refund' ‒ refund selected tier Upgrades\n'Export' ‒ claim current export rewards`);
+            const check = await Prompt(`Available options: (shame on you if you are using it to cheat)${globalSave.developerMode ? "\n'Toggle' ‒ disable developer mode\n'Edit' ‒ edit current player values" : ''}\n'Console' ‒ console all relevant values\n'Cache' ‒ empty current HTML cache\n'Images' ‒ force reload all images\n'Reset' ‒ simulate selected tier reset\n'Refund' ‒ refund selected tier Upgrades\n'Export' ‒ claim current export rewards`);
             if (check === null || check === '') { return; }
             value += ` ${check}`;
             lower = value.trim().toLowerCase();
@@ -2160,7 +2186,15 @@ try { //Start everything
                 stageUpdate();
             }
         } else if (lower === 'dev console') {
-            console.log(deepClone(player), deepClone(globalSave), deepClone(global), deepClone(effectsCache));
+            console.log('Player', deepClone(player));
+            console.log('Settings', deepClone(globalSave));
+            console.log('Global', deepClone(global));
+            console.log('Effects', deepClone(effectsCache));
+        } else if (lower === 'dev cache') {
+            resetCache();
+        } else if (lower === 'dev images') {
+            for (const image of document.querySelectorAll('img')) { (image as HTMLImageElement).src = (image as HTMLImageElement).src; }
+            for (const image of document.querySelectorAll('input[type="image"]')) { (image as HTMLInputElement).src = (image as HTMLInputElement).src; }
         } else if (lower.includes('dev reset')) {
             value = lower[9] === ' ' ? value.slice(10) :
                 await Prompt("Which reset tier to simulate, no rewards:\n'Stage', 'Vacuum' (resets Universe age), 'Universe' (removes true Vacuum Inflaton), 'Multiverse'\nDue to bug related reasons must be done outside of Challenges");
@@ -2480,9 +2514,7 @@ try { //Start everything
     document.title = `Fundamental ${playerStart.version}`;
     setURLData('slot', `${globalSave.slot}`);
     if (settingsChanged) { saveGlobalSettings(); }
-    specialHTML.cache.idMap.clear();
-    specialHTML.cache.queryMap.clear();
-    specialHTML.cache.classMap.clear();
+    resetCache();
 } catch (error) {
     const stack = (error as { stack?: string }).stack;
     void Alert(`Game failed to load\n${typeof stack === 'string' ? stack.replaceAll(`${window.location.origin}/`, '') : error}`, 2);

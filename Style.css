@@ -504,7 +504,7 @@ input:-webkit-autofill { /* Chrome related pain */
 
 #mergeSwap svg {
     fill: var(--button-text);
-    height: 20px;
+    height: 1.5em;
 }
 
 #buildings {
@@ -705,7 +705,7 @@ input:-webkit-autofill { /* Chrome related pain */
     text-align: left;
     row-gap: 0.2em;
     overflow-y: overlay;
-    max-height: 26em;
+    max-height: 25em;
 }
 
 #challengeRewardsMultiline p { white-space: pre-line; }
@@ -723,6 +723,29 @@ input:-webkit-autofill { /* Chrome related pain */
     padding: 0 0.4em;
     border-radius: 4px;
 }
+
+#stabilityRewardsHead {
+    display: flex;
+    align-items: center;
+    column-gap: 0.25em;
+}
+
+#stabilityModeSwap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 2em;
+    height: 2em;
+    border-radius: 5px;
+}
+
+#stabilityModeSwap svg {
+    fill: var(--button-text);
+    height: 90%;
+}
+
+#stabilityRewardsHead:hover { cursor: pointer; }
+#stabilityRewardsHead:hover #stabilityModeSwap { background-color: var(--hollow-hover); }
 
 #darknessTierMain {
     display: flex;
@@ -1215,19 +1238,19 @@ input.elementType3.created, .elementType3.awaiting:hover { background: #0000c1; 
     padding: 0.4em 0.3em 0.2em;
     color: var(--main-text);
     text-decoration: none;
-    height: min-content;
+    height: unset;
     font-size: 1em;
 }
 
 #logoLinks img {
     background-color: #0000;
     object-fit: scale-down;
-    height: 26px;
+    height: 2.5em;
     width: initial;
 }
 
 #hotkeysButton img {
-    height: 20px;
+    height: 2em;
     margin: 3px 0;
 }
 

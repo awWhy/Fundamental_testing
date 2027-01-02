@@ -1,6 +1,6 @@
 import { checkTheme } from './Check';
 import { assignHotkeys, detectShift, hotkeys } from './Hotkeys';
-import { cloneArray, deepClone, getClass, getId, getQuery, globalSaveStart, pauseGame, playerStart, showHoverTitle } from './Main';
+import { cloneArray, deepClone, getClass, getId, getQuery, globalSaveStart, pauseGame, playerStart, resetCache, showHoverTitle } from './Main';
 import { global, player, prepareVacuum, updatePlayer } from './Player';
 import { assignResetInformation, setActiveStage } from './Stage';
 import type { Quantum, globalSaveType, hotkeysList, numbersList, specialHTMLType } from './Types';
@@ -286,7 +286,7 @@ export const specialHTML: specialHTMLType = { //Images here are from true vacuum
             ['ResearchGalaxy2.png', 'brownBorderImage'],
             ['ResearchGalaxy3.png', 'stage3borderImage'],
             ['ResearchGalaxy4.png', 'brownBorderImage'],
-            ['Missing.png', 'redBorderImage'],
+            ['ResearchGalaxy5.png', 'brownBorderImage'],
             ['Missing.png', 'redBorderImage']
         ], [
             ['ResearchDark1.png', 'stage3borderImage'],
@@ -358,7 +358,7 @@ export const specialHTML: specialHTMLType = { //Images here are from true vacuum
         },
         merge_score: {
             info: ['Merge%20score.png', 'stage6borderImage darkvioletText', 'M. Score'],
-            unlock: () => global.stageInfo.activeVisual.includes(5) && player.progress.main >= 19 && (player.researchesExtra[5][0] >= 1 || globalSave.toggles[12]) && (player.inflation.vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && player.challenges.active !== 1)),
+            unlock: () => global.stageInfo.activeVisual.includes(5) && player.progress.main >= 19 && (player.researchesExtra[5][0] >= 1 || globalSave.toggles[12]) && (player.inflation.vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && (player.challenges.active !== 1 || player.toggles.stability))),
             resource: () => format(global.mergeInfo.score, { padding: 'exponent' })
         },
         dark_matter: {
@@ -400,7 +400,7 @@ export const specialHTML: specialHTMLType = { //Images here are from true vacuum
                 const challenge = player.challenges.active;
                 if (challenge !== null) {
                     list.push(global.challengesInfo[challenge].time - player.time[global.challengesInfo[challenge].resetType]);
-                    if (challenge === 1 && list[0] > 0) { list.push(600 - player.time.stage); }
+                    if (challenge === 1 && list[0] > 0) { list.push((player.toggles.stability ? 120 : 600) - player.time.stage); }
                 } else if (!player.inflation.vacuum && player.tree[0][4] < 1) {
                     const s = Math.min(player.stage.current, 4);
                     const info = global.milestonesInfo;
@@ -429,11 +429,11 @@ export const specialHTML: specialHTMLType = { //Images here are from true vacuum
         settings: 'testing_fundamentalSettings'
     },
     cache: {
-        imagesDiv: document.createElement('div'), //Saved just in case
         innerHTML: new Map(),
         idMap: new Map(),
         classMap: new Map(),
-        queryMap: new Map()
+        queryMap: new Map(),
+        imagesMap: new Map()
     },
     errorCooldowns: new Set(),
     notifications: new Map(),
@@ -441,50 +441,6 @@ export const specialHTML: specialHTMLType = { //Images here are from true vacuum
     hoverText: null,
     bigWindow: null,
     styleSheet: document.createElement('style') //Secondary
-};
-
-export const preventImageUnload = () => {
-    if (global.offline.active || global.paused) {
-        global.offline.cacheUpdate = true;
-        return;
-    }
-    const { footerStatsHTML: footer, buildingHTML: build, upgradeHTML: upgrade, researchHTML: research, researchExtraHTML: extra, researchExtraDivHTML: extraDiv } = specialHTML;
-
-    let images = '';
-    for (let s = 1; s <= 6; s++) {
-        for (let i = 0; i < footer[s].length; i++) {
-            if (s === 2) {
-                if (i === 1) { continue; } //Drops
-            } else if (s === 5 && i < 2) { continue; } //Solar mass and Stardust
-            images += `<img src="Used_art/${footer[s][i][0]}" loading="lazy">`;
-        }
-        for (let i = 0; i < build[s].length; i++) {
-            images += `<img src="Used_art/${build[s][i]}" loading="lazy">`;
-        }
-        for (let i = 0; i < upgrade[s].length; i++) {
-            images += `<img src="Used_art/${upgrade[s][i]}" loading="lazy">`;
-        }
-        for (let i = 0; i < research[s].length; i++) {
-            images += `<img src="Used_art/${research[s][i][0]}" loading="lazy">`;
-        }
-        for (let i = 0; i < extra[s].length; i++) {
-            images += `<img src="Used_art/${extra[s][i][0]}" loading="lazy">`;
-        }
-        images += `<img src="Used_art/${extraDiv[s][0]}" loading="lazy">`;
-        images += `<img src="Used_art/Stage${s}%20border.png" loading="lazy">`;
-    }
-    for (const text of global.accretionInfo.rankImage) { //Already cached in Accretion stats, this only refreshes it
-        images += `<img src="Used_art/${text}" loading="lazy">`;
-    }
-    for (const text of ['Red%20giant', 'White%20dwarf', 'Neutron%20star', 'Quark%20star', 'Galaxy%20group', 'Galaxy%20cluster']) {
-        images += `<img src="Used_art/${text}.png" loading="lazy">`;
-    }
-    specialHTML.cache.imagesDiv.innerHTML = images;
-    for (const img of document.querySelectorAll('#logoLinks img')) { //Reload SVG's
-        (img as HTMLImageElement).src = (img as HTMLImageElement).src;
-    }
-
-    setTimeout(preventImageUnload, 3600_000);
 };
 
 /** Not providing value for 'theme' will make it use one from globalSave and remove all checks */
@@ -1004,13 +960,11 @@ export const enableApril = (firstLoad = false) => {
     specialHTML.upgradeHTML[1][4] = `${folder}UpgradeQ5.png`;
     global.upgradesInfo[4].name[1] = `${active ? 'Negaton-Negaton' : 'Proton-Proton'} chain`;
     global.upgradesInfo[4].name[5] = `${active ? 'Nega' : 'Pro'}ton capture`;
-    for (let i = 0; i < global.elementsInfo.name.length; i++) { (getId(`element${i}`) as HTMLInputElement).src = `Used_art/${folder}Element${i}.png`; }
+    global.debug.visited.elements = false;
 
     if (firstLoad) { return; }
     if (!active && global.april.ultravoid === false) { global.april.ultravoid = null; }
     stageUpdate();
-    global.offline.cacheUpdate = false;
-    preventImageUnload();
 };
 export const enableLightness = (firstLoad = false) => {
     const active = !global.april.lightness;
@@ -1061,9 +1015,7 @@ export const enableLightness = (firstLoad = false) => {
 
     if (firstLoad) { return; }
     stageUpdate();
-    global.offline.cacheUpdate = false;
     createGlobalStatsWindow();
-    preventImageUnload();
 };
 export const enterUltravoid = () => {
     global.april.ultravoid = true;
@@ -1121,8 +1073,7 @@ export const enterQuantum = () => {
                 getId('switchThemeQuantum').style.display = '';
             } else { setTheme(); }
             pauseGame(false);
-            specialHTML.cache.idMap.clear();
-            specialHTML.cache.queryMap.clear();
+            resetCache(true);
         }, { once: true });
 
         const intervalsID = [setTimeout(() => {
@@ -1616,7 +1567,13 @@ export const MDStrangenessPage = (stageIndex: number | null) => {
 
 export const checkProgress = () => {
     const progress = player.progress;
-    if (player.verses[0].current > progress.universe) { progress.universe = player.verses[0].current; }
+    const universes = player.verses[0];
+    if (global.debug.universes !== universes.current) {
+        global.debug.universes = universes.current;
+        if (progress.universe < universes.current) { progress.universe = universes.current; }
+        if (progress.void[6] < universes.true[2]) { progress.void[6] = universes.true[2]; }
+        if (progress.stability[1] < universes.true[4]) { progress.stability[1] = universes.true[4]; }
+    }
     for (let i = progress.element + 1; i < global.elementsInfo.cost.length; i++) {
         if (player.elements[i] === 0) { break; }
         progress.element = i;
@@ -1630,12 +1587,12 @@ export const checkProgress = () => {
     if (main === 23) { return; }
     if (player.darkness.energy >= 1000) { return progressUp(23, 12); }
     if (main === 22) { return; }
-    if (player.verses[0].true[0] >= 5) { return progressUp(22, 11); }
+    if (universes.true[0] >= 5) { return progressUp(22, 11); }
     if (main === 21) { return; }
     if (player.cosmon[1].total > 0) { return progressUp(21); }
     if (main === 20) { return; }
     if (player.inflation.vacuum) {
-        if (player.verses[0].total >= 1) { return progressUp(20, 10); }
+        if (universes.total >= 1) { return progressUp(20, 10); }
         if (main === 18) { return; }
         if (player.merge.resets >= 1) { return progressUp(18, 8); }
         if (main === 17) { return; }
@@ -1646,7 +1603,7 @@ export const checkProgress = () => {
         progress.element = 0;
         progressUp(15, 6);
     } else if (main < 19) {
-        if (player.verses[0].total >= 1) { return progressUp(19, 9); }
+        if (universes.total >= 1) { return progressUp(19, 9); }
         if (main === 14) { return; }
         if (player.stage.resets >= 7) { return progressUp(14); }
         if (main === 13) { return; }
@@ -2235,8 +2192,7 @@ export const createGlobalStatsWindow = (firstLoad = false) => {
     }
     getId('globalStats').innerHTML = innerHTML;
     if (!firstLoad) {
-        specialHTML.cache.idMap.clear();
-        specialHTML.cache.queryMap.clear();
+        resetCache(true);
         visualUpdate();
         numbersUpdate();
     }

@@ -1,7 +1,7 @@
 import { checkTab, stageResetType } from './Check';
 import { changeSubtab } from './Hotkeys';
 import Overlimit from './Limit';
-import { assignInnerHTML, getClass, getId, getQuery, toggleSwap } from './Main';
+import { assignInnerHTML, cacheImage, getClass, getId, getQuery, toggleSwap } from './Main';
 import { effectsCache, global, player } from './Player';
 import { MDStrangenessPage, Notify, checkProgress, errorNotify, globalSave, setTheme, specialHTML } from './Special';
 import { calculateBuildingsCost, stageResetCheck, setActiveStage, calculateEffects, assignBuildingsProduction, assignResetInformation, calculateVerseCost, calculateTreeCost, calculateStrangenessCost } from './Stage';
@@ -294,7 +294,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
                     }
                 } else if (active === 5) {
                     const merge = player.merge;
-                    const stable = vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && challenge !== 1);
+                    const stable = vacuum || (challenge === 1 ? player.toggles.stability : player.tree[0][4] >= 1 && player.tree[1][9] >= 1);
                     if (stable) {
                         const mergeInfo = global.mergeInfo;
 
@@ -319,7 +319,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
                     }
                     if (player.upgrades[5][3] !== 1) {
                         getId('reset0Button').textContent = 'Unlocked with Upgrade';
-                    } else if (vacuum ? (global.sessionToggles[2] && player.challenges.stability >= 4 && player.challenges.active === null) : (!global.sessionToggles[2] || !stable)) {
+                    } else if (vacuum ? (global.sessionToggles[2] && player.challenges.stability >= 4 && challenge === null) : (challenge === 1 ? !stable : !global.sessionToggles[2] || !stable)) {
                         const requirement = vacuum ? 0 : calculateEffects.mergeRequirement();
                         getId('reset0Button').textContent = player.buildings[5][3].true >= requirement && player.progress.main >= 15 ? `Change Vacuum state to ${!vacuum}` : `Requires ${format(requirement)} Galaxies`;
                     }
@@ -350,7 +350,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
                     let production = assignBuildingsProduction[`verse${i as 0}`]() * speed;
                     if (i === 0) {
                         if (challenge !== null) {
-                            if (challenge !== 0 || player.progress.main < 24) {
+                            if (player.progress.main < 24) {
                                 lockText = 'Disabled by the Challenge';
                             } else if (global.challengesInfo[0].time < player.time[global.challengesInfo[0].resetType]) {
                                 lockText = 'Out of Challenge time';
@@ -364,7 +364,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
                         }
                         const trueID = getId('verse0True');
                         const types = player.verses[0].true;
-                        const which = player.progress.main < 24 || (challenge === null ? vacuum || player.tree[1][9] < 1 : challenge !== 0) ? 0 : !vacuum ? 1 : player.toggles.supervoid ? 3 : 2;
+                        const which = player.progress.main < 24 ? 0 : (vacuum ? (challenge === 0 ? (player.toggles.supervoid ? 3 : 2) : 0) : (challenge === 1 ? 4 : 1));
                         trueID.textContent = `[${format(types[which], { padding: 'exponent' })}${global.versesInfo.true !== types[which] ? ` + ${format(global.versesInfo.true - types[which], { padding: 'exponent' })}` : ''}]`;
                         let title = `${global.versesInfo.name[which]}: ${format(types[which])}`;
                         for (let n = 0; n < types.length; n++) {
@@ -400,7 +400,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
                     const darkPost = calculateEffects.darkFluid(true);
                     getQuery('#nucleationBoostTotal > span').textContent = format((darkPost / global.inflationInfo.fluidEffect) * (calculateEffects.effectiveDarkEnergy(darkPost) / calculateEffects.effectiveDarkEnergy()) ** (player.researchesExtra[6][3] / 40), { padding: true });
                 }
-                if (vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && challenge !== 1)) {
+                if (vacuum || (challenge === 1 ? player.toggles.stability : player.tree[0][4] >= 1 && player.tree[1][9] >= 1)) {
                     const merge = player.merge;
                     getId('mergeScore0Cur').textContent = format(mergeInfo.galaxies, { padding: 'exponent' });
                     getId('mergeScore1Cur').textContent = format(merge.rewards[0] * 2, { padding: 'exponent' });
@@ -513,7 +513,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
             getQuery('#cosmon0 p').textContent = format(player.cosmon[0].current, { padding: 'exponent' });
             getQuery('#cosmon1 p').textContent = format(player.cosmon[1].current, { padding: true });
             getQuery('#cosmon2 p').textContent = format(player.cosmon[2].current, { padding: true });
-            getId('inflatonGainTrue').textContent = format((!vacuum && (player.tree[1][9] < 1 || challenge === 1) ? player.verses[0].true[0] : calculateEffects.trueVerses()) + 1, { padding: 'exponent' });
+            getId('inflatonGainTrue').textContent = format((!vacuum && player.tree[1][9] < 1 ? player.verses[0].true[0] : calculateEffects.trueVerses()) + 1, { padding: 'exponent' });
             getId('endTime').textContent = format(player.time.end, { type: 'time' });
             const cosmonGain = calculateEffects.cosmonGain();
             getQuery('#cosmonGain > span').textContent = format(cosmonGain, { padding: true });
@@ -653,7 +653,7 @@ export const numbersUpdate = (ignoreOffline = false) => {
                 }
             } else if (active === 5) {
                 getQuery('#galaxyBase > span').textContent = format(global.mergeInfo.base, { padding: true });
-                if (vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && challenge !== 1)) {
+                if (vacuum || (challenge === 1 ? player.toggles.stability : player.tree[0][4] >= 1 && player.tree[1][9] >= 1)) {
                     let base = ((buildings[3].true / Math.max(buildings[1].current.toNumber(), 1) + 1) * (buildings[3].true / Math.max(buildings[2].current.toNumber(), 1) + 1)) ** 0.5 * (buildings[3].true / (global.mergeInfo.galaxies + 1) + 1);
                     getQuery('#mergeBaseStat > span').textContent = format(base, { padding: true });
                     const after = calculateEffects.reward[0](true);
@@ -860,7 +860,7 @@ export const visualUpdate = (ignoreOffline = false) => {
                 setRemnants();
             } else if (active === 5) {
                 const showMerge = upgrades[5][3] === 1 || (forceShow && (vacuum ? strangeness[3][9] >= 1 : player.milestones[5][1] >= 8));
-                const stable = vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && player.challenges.active !== 1);
+                const stable = vacuum || (player.challenges.active === 1 ? player.toggles.stability : player.tree[0][4] >= 1 && player.tree[1][9] >= 1);
                 getId('reset0Main').style.display = showMerge ? '' : 'none';
                 getId('specials').style.display = stable && player.researchesExtra[5][1] >= 1 ? '' : 'none';
                 getId('mergeEffects').style.display = stable && player.researchesExtra[5][1] >= 1 ? '' : 'none';
@@ -875,9 +875,10 @@ export const visualUpdate = (ignoreOffline = false) => {
                     getId('mergeTrue').style.display = !unlocked || !global.sessionToggles[2] ? '' : 'none';
                     getId('mergeFalse').style.display = unlocked && global.sessionToggles[2] ? '' : 'none';
                 } else {
-                    getId('mergeTrue').style.display = stable && global.sessionToggles[2] ? '' : 'none';
-                    getId('mergeFalse').style.display = !stable || !global.sessionToggles[2] ? '' : 'none';
-                    getId('mergeSwap').style.display = stable ? '' : 'none';
+                    const inStability = player.challenges.active === 1;
+                    getId('mergeTrue').style.display = (inStability ? stable : stable && global.sessionToggles[2]) ? '' : 'none';
+                    getId('mergeFalse').style.display = (inStability ? !stable : !stable || !global.sessionToggles[2]) ? '' : 'none';
+                    getId('mergeSwap').style.display = !inStability && stable ? '' : 'none';
                     getId('buildings').style.display = player.milestones[2][0] >= 7 || player.milestones[3][0] >= 7 ? '' : 'none';
                     getId('building1').style.display = player.milestones[2][0] >= 7 ? '' : 'none';
                     getId('building2').style.display = player.milestones[3][0] >= 7 ? '' : 'none';
@@ -894,7 +895,7 @@ export const visualUpdate = (ignoreOffline = false) => {
                 disabledIDs.push(toggleVerse0);
                 conditions.push(player.verses[0].current >= 21);
                 toggleVerse0.style.display = player.progress.universe >= 21 ? '' : 'none';
-                const stable = vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && player.challenges.active !== 1);
+                const stable = vacuum || (player.challenges.active === 1 ? player.toggles.stability : player.tree[0][4] >= 1 && player.tree[1][9] >= 1);
                 const forceShowDark = forceShow && highest >= 23 && strangeness[6][3] >= 1;
                 getId('reset0Main').style.display = forceShowDark || upgrades[6][0] === 1 ? '' : 'none';
                 getId('building1').style.display = forceShowDark || upgrades[6][0] === 1 || player.researches[6][0] >= 6 ? '' : 'none';
@@ -934,29 +935,37 @@ export const visualUpdate = (ignoreOffline = false) => {
                 global.lastChallenge[0] === 2 ? !global.april.natural && !global.april.lightness : global.lastChallenge[0] !== 0;
             getId('voidRewardsHead').style.display = global.lastChallenge[0] === 0 ? '' : 'none';
             getId('voidRewards').style.display = global.lastChallenge[0] === 0 ? '' : 'none';
-            if (global.lastChallenge[0] === 0) {
-                const progress = player.progress.void;
-                getId('voidRewards').style.display = '';
-                getId('voidReward2').style.display = progress[1] >= 3 ? '' : 'none';
-                getId('voidReward3').style.display = progress[1] >= 2 ? '' : 'none';
-                getId('voidReward4').style.display = progress[3] >= 5 ? '' : 'none';
-                getId('voidReward5').style.display = progress[4] >= 5 ? '' : 'none';
-            }
             getId('challengeRewards').style.display = (global.lastChallenge[0] === 0 ? global.april.ultravoid === null : (global.lastChallenge[0] !== 1 || !global.april.quantum)) ? '' : 'none';
             getId('stabilityRewardsHead').style.display = global.lastChallenge[0] === 1 ? '' : 'none';
+            if (global.lastChallenge[0] === 1) {
+                const unlocked = player.tree[1][9] >= 1 || player.toggles.stability;
+                getId('stabilityModeSwap').style.display = unlocked ? '' : 'none';
+                const head = getQuery('#stabilityRewardsHead > button:last-of-type') as HTMLButtonElement;
+                head.textContent = `${player.toggles.stability ? 'Stable Universes' : 'Completions'} rewards:`;
+                head.disabled = !unlocked;
+            }
             getId('darknessTierMain').style.display = global.lastChallenge[0] === 2 ? '' : 'none';
             getId('autoChallengeExit').style.display = strangeness[5][6] >= (vacuum ? 1 : 2) ? '' : 'none';
             getId('maxImprovedOffline').style.display = player.challenges.supervoid[3] >= 4 ? '' : 'none';
             (getQuery('#maxImprovedOffline > input') as HTMLInputElement).readOnly = player.challenges.active !== null;
             if (highest < 24) {
-                if (highest < 20) { (getId('challengeName') as HTMLButtonElement).disabled = true; }
+                if (highest < 20) {
+                    if (global.lastChallenge[0] === 0) { (getId('challengeName') as HTMLButtonElement).disabled = !player.toggles.supervoid; }
+                }
                 if (highest < 22) { getId('challengeRewards').style.display = global.lastChallenge[0] !== 1 ? '' : 'none'; }
+                if (global.lastChallenge[0] === 0) {
+                    getId('voidReward2').style.display = player.progress.void[1] >= 3 ? '' : 'none';
+                    getId('voidReward3').style.display = player.progress.void[1] >= 2 ? '' : 'none';
+                    getId('voidReward4').style.display = player.progress.void[3] >= 5 ? '' : 'none';
+                    getId('voidReward5').style.display = player.progress.void[4] >= 5 ? '' : 'none';
+                }
                 getId('challenge3').style.display = strangeness[6][3] >= 1 ? '' : 'none';
             }
         }
     } else if (tab === 'upgrade' || tab === 'Elements') {
         if (subtab === 'Upgrades') {
-            if (!global.debug.visited.upgrade) {
+            if (!global.debug.visited.upgrades) {
+                global.debug.visited.upgrades = true;
                 const upgradesInfo = global.upgradesInfo[active];
                 const researchesInfo = global.researchesInfo[active];
                 const researchesExtraInfo = global.researchesExtraInfo[active];
@@ -1016,7 +1025,7 @@ export const visualUpdate = (ignoreOffline = false) => {
                 for (let i = 0; i < specialHTML.lastUpgrade; i++) {
                     const image = getId(`upgrade${i + 1}`) as HTMLInputElement;
                     if (showU.includes(i)) { image.style.display = ''; }
-                    image.src = `Used_art/${specialHTML.upgradeHTML[active][i]}`;
+                    cacheImage(image, `Used_art/${specialHTML.upgradeHTML[active][i]}`);
                     image.alt = upgradesInfo.name[i];
                 }
 
@@ -1026,7 +1035,7 @@ export const visualUpdate = (ignoreOffline = false) => {
                     if (showR.includes(i)) { main.style.display = ''; }
                     main.className = researchHTML[i][1];
                     const image = getQuery(`#research${i + 1} > input`) as HTMLInputElement;
-                    image.src = `Used_art/${researchHTML[i][0]}`;
+                    cacheImage(image, `Used_art/${researchHTML[i][0]}`);
                     image.alt = researchesInfo.name[i];
                 }
 
@@ -1036,15 +1045,14 @@ export const visualUpdate = (ignoreOffline = false) => {
                     if (showE.includes(i)) { main.style.display = ''; }
                     main.className = researchExtraHTML[i][1];
                     const image = getQuery(`#researchExtra${i + 1} > input`) as HTMLInputElement;
-                    image.src = `Used_art/${researchExtraHTML[i][0]}`;
+                    cacheImage(image, `Used_art/${researchExtraHTML[i][0]}`);
                     image.alt = researchesExtraInfo.name[i];
                 }
                 getQuery('#extraResearches > div').className = `researchesDiv ${researchExtraDivHTML[1]}`;
                 const extraImgId = getQuery('#extraResearches > img') as HTMLImageElement;
-                extraImgId.src = `Used_art/${researchExtraDivHTML[0]}`;
+                cacheImage(extraImgId, `Used_art/${researchExtraDivHTML[0]}`);
                 extraImgId.dataset.title = `${researchExtraDivHTML[2]} Researches (Special)`;
 
-                global.debug.visited.upgrade = true;
                 if (highest < 17) { getId('researches').style.display = ''; }
                 if (globalSave.SRSettings[0]) { getId('extraResearches').ariaLabel = `${researchExtraDivHTML[2]} Researches (Special)`; }
             }
@@ -1148,7 +1156,7 @@ export const visualUpdate = (ignoreOffline = false) => {
             } else if (active === 5) {
                 const galaxy = player.researchesExtra[5][0] >= 1 || (forceShow && (vacuum || player.milestones[4][1] >= 8) && strangeness[5][3] >= 1);
                 const unlocked = (vacuum ? player.accretion.rank >= 7 || (forceShow && strangeness[3][9] >= 1) : player.tree[1][9] >= 1) && highest >= 19;
-                const stable = unlocked && player.challenges.active !== 1;
+                const stable = unlocked && (vacuum || (player.challenges.active === 1 ? player.toggles.stability : player.tree[0][4] >= 1));
                 const { unlockU, unlockR, unlockE } = global.mergeInfo;
                 const universes = player.verses[0].true[vacuum ? 0 : 1];
                 getId('upgrade3').style.display = galaxy ? '' : 'none';
@@ -1183,6 +1191,13 @@ export const visualUpdate = (ignoreOffline = false) => {
                 }
             }
         } else if (subtab === 'Elements') {
+            if (!global.debug.visited.elements) {
+                global.debug.visited.elements = true;
+                const folder = `Used_art/${global.april.antimatter ? 'April/' : ''}`;
+                for (let i = 0; i < global.elementsInfo.name.length; i++) {
+                    (getId(`element${i}`) as HTMLInputElement).src = `${folder}Element${i}.png`;
+                }
+            }
             const neutron = forceShow || (upgrades[4][2] === 1 && (player.collapse.stars[1] > 0 || player.researchesExtra[5][0] >= 1));
             const verses = forceShow || upgrades[4][4] === 1 ? 1 + player.verses[0].true[vacuum ? 0 : 1] : 0;
             //if (upgrades[4][5] === 1) { verses += 1 + player.verses[1].true; }
@@ -1206,6 +1221,16 @@ export const visualUpdate = (ignoreOffline = false) => {
         }
     } else if (tab === 'strangeness') {
         if (subtab === 'Matter') {
+            if (!global.debug.visited.strangeness) {
+                global.debug.visited.strangeness = true;
+                for (let s = 1; s < global.strangenessInfo.length; s++) {
+                    for (let i = 0; i < global.strangenessInfo[s].name.length; i++) {
+                        const image = getQuery(`#strange${i + 1}Stage${s} > input`) as HTMLInputElement;
+                        image.src = `Used_art/${image.dataset.src}`;
+                        delete image.dataset.src;
+                    }
+                }
+            }
             const universes = player.verses[0].current;
             const showX = global.sessionToggles[1];
             const show1 = universes < 2 || showX;
@@ -1320,6 +1345,16 @@ export const visualUpdate = (ignoreOffline = false) => {
         }
     } else if (tab === 'inflation') {
         if (subtab === 'Matter') {
+            if (!global.debug.visited.inflation) {
+                global.debug.visited.inflation = true;
+                for (let s = 0; s < global.treeInfo.length; s++) {
+                    for (let i = 0; i < global.treeInfo[s].name.length; i++) {
+                        const image = getQuery(`#inflation${i + 1}Tree${s + 1} > input`) as HTMLInputElement;
+                        image.src = `Used_art/${image.dataset.src}`;
+                        delete image.dataset.src;
+                    }
+                }
+            }
             const supervoid = player.challenges.supervoid;
             getId('inflation6Tree1').style.display = supervoid[3] >= 4 ? '' : 'none';
             getId('inflation7Tree1').style.display = supervoid[4] >= 3 ? '' : 'none';
@@ -1491,7 +1526,7 @@ export const visualUpdate = (ignoreOffline = false) => {
                     getId('quasarStat').style.display = player.researchesExtra[5][0] >= 1 ? '' : 'none';
                 }
             } else if (active === 5) {
-                const stable = vacuum || (player.tree[0][4] >= 1 && player.tree[1][9] >= 1 && player.challenges.active !== 1);
+                const stable = vacuum || (player.challenges.active === 1 ? player.toggles.stability : player.tree[0][4] >= 1 && player.tree[1][9] >= 1);
                 getId('mergeBoost').style.display = stable && (upgrades[5][3] === 1 || (highest >= 19 && (vacuum ? strangeness[3][9] >= 1 : player.milestones[5][1] >= 8))) ? '' : 'none';
                 getId('galaxyBase').style.display = galaxy ? '' : 'none';
                 if (stable) {
@@ -1555,6 +1590,7 @@ export const visualProgressUnlocks = () => {
     getId('globalSpeed').style.display = highest >= 19 ? '' : 'none';
     getId('challenge2').style.display = highest >= 22 ? '' : 'none';
     (getId('voidRewardsHead') as HTMLButtonElement).disabled = highest < 20;
+    getId('voidReward6').style.display = highest >= 24 ? '' : 'none';
     getId('vacuumResets').style.display = highest >= 15 ? '' : 'none';
     getId('vacuumState').style.display = highest >= 15 ? '' : 'none';
     getId('vacuumTime').classList[highest >= 19 ? 'add' : 'remove']('hasTitle');
@@ -1687,6 +1723,10 @@ export const visualProgressUnlocks = () => {
         getId('toggleAuto9Info').style.display = '';
     }
     if (highest >= 24) {
+        getId('voidReward2').style.display = '';
+        getId('voidReward3').style.display = '';
+        getId('voidReward4').style.display = '';
+        getId('voidReward5').style.display = '';
         getId('challenge3').style.display = '';
         getId('nucleationToggleReset').style.display = '';
     }
@@ -2006,12 +2046,12 @@ export const getChallengeRewards = () => {
         const stage = global.lastChallenge[1];
         const supervoid = global.sessionToggles[0];
         const rewardText = info.rewardText[supervoid ? 1 : 0][stage];
-        const current = player.challenges[supervoid ? 'supervoidMax' : 'void'][stage];
-        const best = (supervoid ? player.challenges.supervoid : player.progress.void)[stage];
+        const current = stage === 6 ? player.verses[0].true[supervoid ? 3 : 2] : player.challenges[supervoid ? 'supervoidMax' : 'void'][stage];
+        const best = stage === 6 && supervoid ? player.verses[0].true[3] : (supervoid ? player.challenges.supervoid : player.progress.void)[stage];
         const arrayMax = player.challenges[supervoid ? 'supervoid' : 'void'];
         const total = 1 + arrayMax[1] + arrayMax[2] + arrayMax[3] + arrayMax[4] + arrayMax[5];
         getId('voidRewardsHead').textContent = `${supervoid ? 'Supervoid' : 'Void'} rewards:`;
-        text += `All rewards are located in the '${supervoid ? 'Inflation' : 'Strangeness'}' Tab\nAlso gain ${supervoid ? `a single Inflaton after unlocking ${total - global.inflationInfo.totalSuper} more` : `${total} Strange quarks, which is equal to total`} rewards</p>`;
+        text += `${stage === 6 ? `${current} ${supervoid ? 'Supervoid' : 'Void'} Universes, they do not count as Challenge rewards\nCurrent Inflaton gain from creating related Universe is ${current + 1}` : `All rewards are located in the '${supervoid ? 'Inflation' : 'Strangeness'}' Tab\nAlso gain ${supervoid ? `a single Inflaton after unlocking ${total - global.inflationInfo.totalSuper} more` : `${total} Strange quarks, which is equal to total`} rewards`}</p>`;
         for (let i = 0; i < rewardText.length; i++) {
             const needText = info.needText[stage][i]();
             if (needText === null) { continue; }
@@ -2032,15 +2072,15 @@ export const getChallengeRewards = () => {
             }
 
             text += `<div><p><span class="${unlocked ? 'greenText' : 'redText'}">→ </span>${needText}${failText !== undefined ? ` <span class="redText">(${failText})</span>` : !unlocked && globalSave.SRSettings[0] ? ' (Not completed)' : ''}</p>
-            <p><span class="${unlocked ? 'greenText' : 'redText'}">Reward: </span>${best > i ? rewardText[i] : 'Effect is not yet known'}</p></div>`;
+            <p><span class="${unlocked ? 'greenText' : 'redText'}">Reward: </span>${best > i ? (stage === 6 ? rewardText[i].replace('0.5', format(0.5)) : rewardText[i]) : 'Effect is not yet known'}</p></div>`;
         }
     } else if (global.lastChallenge[0] === 1) {
         const info = global.challengesInfo[1];
-        const rewardText = info.rewardText;
-        const needText = info.needText;
-        const current = player.challenges.stability;
-        getId('stabilityRewardsHead').textContent = 'Completions rewards:';
-        text += `${current} Completions, can be increased by Merging Galaxies while inside\nAlso gain a single Inflaton after 1 more completion</p>`;
+        const rewardText = info.rewardText[player.toggles.stability ? 1 : 0];
+        const needText = info.needText[player.toggles.stability ? 1 : 0];
+        const current = player.toggles.stability ? player.verses[0].true[4] : player.challenges.stability;
+        const best = player.progress.stability[player.toggles.stability ? 1 : 0];
+        text += player.toggles.stability ? `${current} Stable Universes, they do not count as Completions\nCurrent Inflaton gain from creating related Universe is ${current + 1}` : `${current} Completions, can be increased by Merging Galaxies while inside\nAlso gain a single Inflaton after 1 more completion</p>`;
         for (let i = 0; i < rewardText.length; i++) {
             const unlocked = current > i;
             let failText;
@@ -2051,7 +2091,7 @@ export const getChallengeRewards = () => {
             }
 
             text += `<div><p><span class="${unlocked ? 'greenText' : 'redText'}">→ </span>${needText[i]}${failText !== undefined ? ` <span class="redText">(${failText})</span>` : !unlocked && globalSave.SRSettings[0] ? ' (Not completed)' : ''}</p>
-            <p><span class="${unlocked ? 'greenText' : 'redText'}">Reward: </span>${current > i ? rewardText[i] : 'Effect is not yet known'}</p></div>`;
+            <p><span class="${unlocked ? 'greenText' : 'redText'}">Reward: </span>${best > i ? rewardText[i] : 'Effect is not yet known'}</p></div>`;
         }
     } else {
         const info = global.challengesInfo[2];
@@ -2169,7 +2209,7 @@ const updateRankInfo = () => {
     const name = getId('rankName');
     const nameExtra = getId('rankExtra');
     const maxInfoRank = Math.min(rank, player.inflation.vacuum ? 7 : 5);
-    (getId('rankImage') as HTMLImageElement).src = `Used_art/${rankInfo.rankImage[maxInfoRank]}`;
+    cacheImage(getId('rankImage'), `Used_art/${rankInfo.rankImage[maxInfoRank]}`);
     name.textContent = rank > maxInfoRank ? (player.inflation.vacuum ? 'PG' : 'SJ') : rankInfo.rankName[maxInfoRank];
     name.style.color = `var(--${rankInfo.rankColor[maxInfoRank]}-text)`;
     nameExtra.style.display = rank > maxInfoRank ? '' : 'none';
@@ -2191,7 +2231,7 @@ const setRemnants = () => {
         const img1 = getQuery('#special1 > img') as HTMLImageElement;
         if (specialHTML.cache.innerHTML.get(img1) !== src1) {
             specialHTML.cache.innerHTML.set(img1, src1);
-            img1.src = `Used_art/${src1}.png`;
+            cacheImage(img1, `Used_art/${src1}.png`);
             img1.alt = whiteDwarf ? 'White dwarfs (Red giants)' : 'Red giants';
             getId('special1').dataset.title = img1.alt;
             getId('special1Cur').style.color = `var(--${whiteDwarf ? 'cyan' : 'red'}-text)`;
@@ -2203,7 +2243,7 @@ const setRemnants = () => {
         const img2 = getQuery('#special2 > img') as HTMLImageElement;
         if (specialHTML.cache.innerHTML.get(img2) !== src2) {
             specialHTML.cache.innerHTML.set(img2, src2);
-            img2.src = `Used_art/${src2}.png`;
+            cacheImage(img2, `Used_art/${src2}.png`);
             img2.alt = quarkStar ? 'Quark stars (Neutron stars)' : 'Neutron stars';
             getId('special2').dataset.title = img2.alt;
             getId('special2Cur').style.color = 'var(--darkviolet-text)';
@@ -2215,14 +2255,14 @@ const setRemnants = () => {
     } else if (player.stage.active === 5) {
         const img1 = getQuery('#special1 > img') as HTMLImageElement;
         specialHTML.cache.innerHTML.set(img1, 'Group');
-        img1.src = 'Used_art/Galaxy%20group.png';
+        cacheImage(img1, 'Used_art/Galaxy%20group.png');
         img1.alt = 'Galaxy groups';
         getId('special1').dataset.title = 'Galaxy groups';
         getId('special1Cur').style.color = 'var(--gray-text)';
 
         const img2 = getQuery('#special2 > img') as HTMLImageElement;
         specialHTML.cache.innerHTML.set(img2, 'Cluster');
-        img2.src = 'Used_art/Galaxy%20cluster.png';
+        cacheImage(img2, 'Used_art/Galaxy%20cluster.png');
         img2.alt = 'Galaxy clusters';
         getId('special2').dataset.title = 'Galaxy clusters';
         getId('special2Cur').style.color = 'var(--gray-text)';
@@ -2359,7 +2399,6 @@ export const stageUpdate = (changed = true, ignoreOffline = false) => {
     const { active, current } = player.stage;
     const highest = player.progress.main;
     const vacuum = player.inflation.vacuum;
-    const challenge = player.challenges.active;
 
     for (let s = 1; s <= 6; s++) {
         for (const element of getClass(`stage${s}Include`)) { element.style.display = stageInfo.activeVisual.includes(s) ? '' : 'none'; }
@@ -2371,11 +2410,11 @@ export const stageUpdate = (changed = true, ignoreOffline = false) => {
     stageWord.textContent = stageInfo.word[current];
     stageWord.style.color = `var(--${stageInfo.textColor[current]}-text)`;
     if (vacuum || active === 4 || active === 5) { getId('reset1Button').textContent = highest >= 10 ? (current >= 5 ? 'Requirements are met' : "Requires '[26] Iron' Element") : 'Requirements are unknown'; }
-    if (challenge !== null) {
+    if (player.challenges.active !== null) {
         getId('currentChallenge').style.display = '';
         const currentID = getQuery('#currentChallenge > span');
-        currentID.textContent = global.challengesInfo[challenge].name;
-        currentID.style.color = `var(--${global.challengesInfo[challenge].color}-text)`;
+        currentID.textContent = global.challengesInfo[player.challenges.active].name;
+        currentID.style.color = `var(--${global.challengesInfo[player.challenges.active].color}-text)`;
     } else { getId('currentChallenge').style.display = 'none'; }
 
     if (highest < 25) {
@@ -2393,7 +2432,7 @@ export const stageUpdate = (changed = true, ignoreOffline = false) => {
         return;
     }
     if (globalSave.SRSettings[0]) { getId('SRStage').textContent = `Current active Stage is ${stageInfo.word[active]}${active !== global.trueActive ? `, will be changed to ${stageInfo.word[global.trueActive]} after changing tab` : ''}`; }
-    global.debug.visited.upgrade = false;
+    global.debug.visited.upgrades = false;
 
     const footerStatsHTML = specialHTML.footerStatsHTML[active];
     for (let i = Math.max(buildingsInfo.maxActive[active], 2); i < specialHTML.lastBuilding; i++) { getId(`building${i}`).style.display = 'none'; }
@@ -2440,7 +2479,7 @@ export const stageUpdate = (changed = true, ignoreOffline = false) => {
 
     specialHTML.lastBuilding = buildingsInfo.maxActive[active];
     for (let i = 1; i < specialHTML.lastBuilding; i++) {
-        (getQuery(`#building${i} > img`) as HTMLImageElement).src = `Used_art/${specialHTML.buildingHTML[active][i - 1]}`;
+        cacheImage(getQuery(`#building${i} > img`), `Used_art/${specialHTML.buildingHTML[active][i - 1]}`);
         getId(`building${i}Name`).textContent = buildingsInfo.name[active][i];
         getQuery(`#building${i}ProdDiv > span`).textContent = buildingsInfo.type[active][i - 1];
         getId(`building${i}ProdDiv`).dataset.title = buildingsInfo.hoverText[active][i - 1];
@@ -2450,7 +2489,7 @@ export const stageUpdate = (changed = true, ignoreOffline = false) => {
     specialHTML.lastFooterStat = footerStatsHTML.length;
     for (let i = 0; i < specialHTML.lastFooterStat; i++) {
         if (showF.includes(i)) { getId(`footerStat${i + 1}`).style.display = ''; }
-        (getQuery(`#footerStat${i + 1} > img`) as HTMLImageElement).src = `Used_art/${footerStatsHTML[i][0]}`;
+        cacheImage(getQuery(`#footerStat${i + 1} > img`), `Used_art/${footerStatsHTML[i][0]}`);
         getQuery(`#footerStat${i + 1} > p`).className = footerStatsHTML[i][1];
         getQuery(`#footerStat${i + 1} span`).textContent = footerStatsHTML[i][2];
     }
@@ -2462,6 +2501,7 @@ export const stageUpdate = (changed = true, ignoreOffline = false) => {
     bodyStyle.setProperty('--stage-button-border', stageInfo.buttonBorder[active]);
     bodyStyle.setProperty('--stage-image-borderColor', stageInfo.imageBorderColor[active]);
     bodyStyle.setProperty('--image-border', `url("Used_art/Stage${active} border.png")`);
+    cacheImage(getId('borderCache'), `Used_art/Stage${active}%20border.png`);
 
     visualUpdate(ignoreOffline);
     numbersUpdate(ignoreOffline);
